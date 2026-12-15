@@ -14,8 +14,11 @@ public sealed class AudioTrackSource : IDisposable
     private readonly AudioTrackReader _reader;
     private readonly PeakLimiter _limiter;
     private volatile float _gain = 1f;
+    private long _lastSampleEndTicks;
 
     public MediaStreamSource MediaStreamSource { get; }
+
+    internal TimeSpan LastSampleEnd => TimeSpan.FromTicks(Volatile.Read(ref _lastSampleEndTicks));
 
     /// <summary>
     /// Amplification on top of MediaPlayer.Volume, which stops at 1. Above 1 the
@@ -27,7 +30,7 @@ public sealed class AudioTrackSource : IDisposable
         set => _gain = (float)Math.Max(1.0, value);
     }
 
-    public AudioTrackSource(string path, uint streamIndex)
+    public AudioTrackSource(string path, uint streamIndex, double maxPlaybackRate = 16)
     {
         _reader = new AudioTrackReader(path, streamIndex);
         _limiter = new PeakLimiter((int)_reader.SampleRate, (int)_reader.Channels);
@@ -38,6 +41,7 @@ public sealed class AudioTrackSource : IDisposable
         {
             CanSeek = true,
             BufferTime = TimeSpan.Zero,
+            MaxSupportedPlaybackRate = maxPlaybackRate,
         };
         if (_reader.Duration > TimeSpan.Zero)
             MediaStreamSource.Duration = _reader.Duration;
@@ -60,6 +64,7 @@ public sealed class AudioTrackSource : IDisposable
 
             var sample = MediaStreamSample.CreateFromBuffer(pcm.AsBuffer(), timestamp);
             sample.Duration = duration;
+            Volatile.Write(ref _lastSampleEndTicks, (timestamp + duration).Ticks);
             args.Request.Sample = sample;
         };
         MediaStreamSource.Closed += (_, _) => _reader.Dispose();

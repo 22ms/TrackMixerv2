@@ -271,7 +271,7 @@ namespace TrackMixerv2
                 AudioTrackSource? source = null;
                 try
                 {
-                    source = await Task.Run(() => new AudioTrackSource(path, streamIndex));
+                    source = await Task.Run(() => new AudioTrackSource(path, streamIndex, PlaybackRates.MaxTransportRate));
                     if (await OpenAsync(player, MediaSource.CreateFromMediaStreamSource(source.MediaStreamSource)))
                         return new TrackPlayer(player, source);
                 }
