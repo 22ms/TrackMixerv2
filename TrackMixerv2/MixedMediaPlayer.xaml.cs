@@ -183,10 +183,11 @@ namespace TrackMixerv2
                 if (generation != _openGeneration)
                     return;
 
-                if (!opened || IsUnsupported(mainItem))
-                    RequestUnsupportedCodecDialog(generation);
                 if (!opened)
+                {
+                    RequestUnsupportedCodecDialog(generation);
                     return;
+                }
 
                 List<AudioTrack> audioTracks = mainItem.AudioTracks.ToList();
                 if (audioTracks.Count > 0)
@@ -199,6 +200,16 @@ namespace TrackMixerv2
                     audioTracks.Select((track, index) => OpenTrackPlayerAsync(filePath, file, track, index))));
                 if (generation != _openGeneration)
                     return;
+
+                bool videoSupported = mainItem.VideoTracks.Count == 0
+                    || mainItem.VideoTracks[0].SupportInfo.DecoderStatus == MediaDecoderStatus.FullySupported;
+                if (MediaDialogRules.HasUnsupportedTrack(
+                    videoSupported,
+                    trackPlayers.Select(track => track?.AudioOnlySource != null).ToArray(),
+                    audioTracks.Select(track => track.SupportInfo.DecoderStatus == MediaDecoderStatus.FullySupported).ToArray()))
+                {
+                    RequestUnsupportedCodecDialog(generation);
+                }
 
                 if (trackPlayers.Count > 0 && trackPlayers[0] != null)
                     mainPlayer.IsMuted = true;
@@ -272,8 +283,11 @@ namespace TrackMixerv2
                 source?.Dispose();
             }
 
-            // Track 0 then simply plays in the video's own player.
-            if (trackIndex == 0)
+            // Track 0 plays in the video's own player; tracks MF cannot decode get no fallback
+            // because opening the container again would only spin up redundant video decoders.
+            if (!MediaDialogRules.ShouldFallbackToContainerPlayer(
+                trackIndex,
+                track.SupportInfo.DecoderStatus == MediaDecoderStatus.FullySupported))
             {
                 DisposePlayer(player);
                 return null;
@@ -329,10 +343,6 @@ namespace TrackMixerv2
                 player.MediaFailed -= failed;
             }
         }
-
-        private static bool IsUnsupported(MediaPlaybackItem item) =>
-            (item.VideoTracks.Count > 0 && item.VideoTracks[0].SupportInfo.DecoderStatus != MediaDecoderStatus.FullySupported)
-            || (item.AudioTracks.Count > 0 && item.AudioTracks[0].SupportInfo.DecoderStatus != MediaDecoderStatus.FullySupported);
 
         /// <summary>Stops playback and releases every player and file handle.</summary>
         public void CloseMedia()
