@@ -17,6 +17,7 @@ public sealed class AudioTrackReader : IDisposable
     private const uint AllStreams = 0xFFFFFFFE;
     private const uint MediaSourceStream = 0xFFFFFFFF;
     private const int MF_E_INVALIDSTREAMNUMBER = unchecked((int)0xC00D36B3);
+    private const int RawPcmBatchFrames = 1024;
     private static readonly Lazy<bool> MediaFoundationStarted = new(() =>
     {
         PInvoke.MFStartup(PInvoke.MF_VERSION, 0).ThrowOnFailure();
@@ -25,6 +26,7 @@ public sealed class AudioTrackReader : IDisposable
 
     private readonly object _lock = new();
     private readonly uint _streamIndex;
+    private readonly Mp4PcmFormat? _rawPcm;
     private IMFSourceReader? _reader;
     private TimeSpan? _discardBefore;
 
@@ -40,23 +42,42 @@ public sealed class AudioTrackReader : IDisposable
         try
         {
             reader.SetStreamSelection(AllStreams, false);
-            EnsureAudioStream(reader, streamIndex);
-            _streamIndex = streamIndex;
-            reader.SetStreamSelection(_streamIndex, true);
+            IMFMediaType nativeType = GetAudioNativeType(reader, streamIndex);
+            try
+            {
+                _streamIndex = streamIndex;
+                reader.SetStreamSelection(_streamIndex, true);
 
-            PInvoke.MFCreateMediaType(out IMFMediaType pcm).ThrowOnFailure();
-            pcm.SetGUID(PInvoke.MF_MT_MAJOR_TYPE, PInvoke.MFMediaType_Audio);
-            pcm.SetGUID(PInvoke.MF_MT_SUBTYPE, PInvoke.MFAudioFormat_Float);
-            reader.SetCurrentMediaType(_streamIndex, null, pcm);
-            Marshal.ReleaseComObject(pcm);
+                if (TryDetectRawMp4Pcm(nativeType, out Mp4PcmFormat rawPcm))
+                {
+                    _rawPcm = rawPcm;
+                    nativeType.GetUINT32(PInvoke.MF_MT_AUDIO_SAMPLES_PER_SECOND, out uint sampleRate);
+                    nativeType.GetUINT32(PInvoke.MF_MT_AUDIO_NUM_CHANNELS, out uint channels);
+                    SampleRate = sampleRate;
+                    Channels = channels;
+                }
+                else
+                {
+                    PInvoke.MFCreateMediaType(out IMFMediaType pcm).ThrowOnFailure();
+                    pcm.SetGUID(PInvoke.MF_MT_MAJOR_TYPE, PInvoke.MFMediaType_Audio);
+                    pcm.SetGUID(PInvoke.MF_MT_SUBTYPE, PInvoke.MFAudioFormat_Float);
+                    reader.SetCurrentMediaType(_streamIndex, null, pcm);
+                    Marshal.ReleaseComObject(pcm);
 
-            reader.GetCurrentMediaType(_streamIndex, out IMFMediaType actual);
-            actual.GetUINT32(PInvoke.MF_MT_AUDIO_SAMPLES_PER_SECOND, out uint sampleRate);
-            actual.GetUINT32(PInvoke.MF_MT_AUDIO_NUM_CHANNELS, out uint channels);
-            Marshal.ReleaseComObject(actual);
-            SampleRate = sampleRate;
-            Channels = channels;
-            Duration = ReadDuration(reader);
+                    reader.GetCurrentMediaType(_streamIndex, out IMFMediaType actual);
+                    actual.GetUINT32(PInvoke.MF_MT_AUDIO_SAMPLES_PER_SECOND, out uint sampleRate);
+                    actual.GetUINT32(PInvoke.MF_MT_AUDIO_NUM_CHANNELS, out uint channels);
+                    Marshal.ReleaseComObject(actual);
+                    SampleRate = sampleRate;
+                    Channels = channels;
+                }
+
+                Duration = ReadDuration(reader);
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(nativeType);
+            }
         }
         catch
         {
@@ -68,6 +89,9 @@ public sealed class AudioTrackReader : IDisposable
     /// <summary>Returns false at the end of the stream or after disposal.</summary>
     public bool TryRead(out byte[] pcm, out TimeSpan timestamp, out TimeSpan duration)
     {
+        if (_rawPcm is Mp4PcmFormat rawFormat)
+            return TryReadRawMp4Pcm(rawFormat, out pcm, out timestamp, out duration);
+
         lock (_lock)
         {
             while (_reader != null)
@@ -101,6 +125,82 @@ public sealed class AudioTrackReader : IDisposable
                 {
                     Marshal.ReleaseComObject(sample);
                 }
+            }
+        }
+
+        pcm = [];
+        timestamp = TimeSpan.Zero;
+        duration = TimeSpan.Zero;
+        return false;
+    }
+
+    // ISO BMFF stores PCM as one audio frame per sample, so coalesce into ~20 ms chunks.
+    private bool TryReadRawMp4Pcm(Mp4PcmFormat format, out byte[] pcm, out TimeSpan timestamp, out TimeSpan duration)
+    {
+        int rawFrameBytes = (int)Channels * format.BytesPerSample;
+        int outFrameBytes = (int)Channels * sizeof(float);
+        int targetOutBytes = RawPcmBatchFrames * outFrameBytes;
+
+        lock (_lock)
+        {
+            byte[]? output = null;
+            int outOffset = 0;
+            TimeSpan batchTimestamp = TimeSpan.Zero;
+
+            while (_reader != null && outOffset < targetOutBytes)
+            {
+                _reader.ReadSample(_streamIndex, 0, out _, out uint flags, out long time, out IMFSample? sample);
+                if ((flags & (uint)MF_SOURCE_READER_FLAG.MF_SOURCE_READERF_ENDOFSTREAM) != 0)
+                {
+                    if (sample != null)
+                        Marshal.ReleaseComObject(sample);
+                    break;
+                }
+
+                if (sample == null)
+                    continue;
+
+                try
+                {
+                    sample.GetSampleDuration(out long sampleDuration);
+                    TimeSpan sampleTimestamp = TimeSpan.FromTicks(time);
+                    TimeSpan sampleDur = TimeSpan.FromTicks(sampleDuration);
+                    if (_discardBefore is TimeSpan target && sampleTimestamp + sampleDur <= target)
+                        continue;
+
+                    byte[] raw = CopyBuffer(sample);
+                    int frames = raw.Length / rawFrameBytes;
+                    if (frames == 0)
+                        continue;
+
+                    int convertedBytes = frames * outFrameBytes;
+                    if (output == null)
+                    {
+                        output = new byte[Math.Max(targetOutBytes, convertedBytes)];
+                        batchTimestamp = sampleTimestamp;
+                    }
+                    else if (outOffset + convertedBytes > output.Length)
+                    {
+                        Array.Resize(ref output, Math.Max(output.Length * 2, outOffset + convertedBytes));
+                    }
+
+                    outOffset += format.ConvertToFloat32(raw.AsSpan(0, frames * rawFrameBytes), output.AsSpan(outOffset, convertedBytes));
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(sample);
+                }
+            }
+
+            if (output != null && outOffset > 0)
+            {
+                pcm = outOffset == output.Length ? output : output[..outOffset];
+                timestamp = batchTimestamp;
+                duration = TimeSpan.FromSeconds(outOffset / outFrameBytes / (double)SampleRate);
+                if (_discardBefore is TimeSpan start && timestamp < start)
+                    pcm = TrimLeadingFrames(pcm, start - timestamp, ref timestamp, ref duration);
+                _discardBefore = null;
+                return true;
             }
         }
 
@@ -175,7 +275,7 @@ public sealed class AudioTrackReader : IDisposable
         return pcm[skipBytes..];
     }
 
-    private static void EnsureAudioStream(IMFSourceReader reader, uint streamIndex)
+    private static IMFMediaType GetAudioNativeType(IMFSourceReader reader, uint streamIndex)
     {
         IMFMediaType type;
         try
@@ -188,9 +288,43 @@ public sealed class AudioTrackReader : IDisposable
         }
 
         type.GetGUID(PInvoke.MF_MT_MAJOR_TYPE, out Guid majorType);
-        Marshal.ReleaseComObject(type);
         if (majorType != PInvoke.MFMediaType_Audio)
+        {
+            Marshal.ReleaseComObject(type);
             throw new ArgumentOutOfRangeException(nameof(streamIndex), $"Stream {streamIndex} is not audio.");
+        }
+
+        return type;
+    }
+
+    private static unsafe bool TryDetectRawMp4Pcm(IMFMediaType nativeType, out Mp4PcmFormat format)
+    {
+        nativeType.GetGUID(PInvoke.MF_MT_SUBTYPE, out Guid subtype);
+        uint fallbackBits = 0;
+        try
+        {
+            nativeType.GetUINT32(PInvoke.MF_MT_AUDIO_BITS_PER_SAMPLE, out fallbackBits);
+        }
+        catch (COMException)
+        {
+        }
+
+        byte[] sampleDescription = [];
+        try
+        {
+            nativeType.GetBlobSize(PInvoke.MF_MT_MPEG4_SAMPLE_DESCRIPTION, out uint blobSize);
+            if (blobSize > 0)
+            {
+                sampleDescription = new byte[blobSize];
+                Guid key = PInvoke.MF_MT_MPEG4_SAMPLE_DESCRIPTION;
+                nativeType.GetBlob(&key, sampleDescription, blobSize, null);
+            }
+        }
+        catch (COMException)
+        {
+        }
+
+        return Mp4PcmFormat.TryDetect(subtype, sampleDescription, fallbackBits, out format);
     }
 
     private static TimeSpan ReadDuration(IMFSourceReader reader)
