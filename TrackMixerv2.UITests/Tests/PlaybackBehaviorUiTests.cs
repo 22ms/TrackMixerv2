@@ -165,6 +165,7 @@ public sealed class PlaybackBehaviorUiTests : IDisposable
     private void PickSpeed(int rateIndex)
     {
         _session.Require("SpeedSelectButton").AsButton().Invoke();
+        _session.Require("PlaybackRateSlider");
         _session.SetRangeValue("PlaybackRateSlider", rateIndex);
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         Wait.UntilInputIsProcessed();
