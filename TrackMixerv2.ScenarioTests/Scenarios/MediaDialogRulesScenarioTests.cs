@@ -40,27 +40,4 @@ public sealed class MediaDialogRulesScenarioTests
     {
         Assert.Equal(expected, MediaDialogRules.ShouldFallbackToContainerPlayer(trackIndex, decoderSupported));
     }
-
-    [Fact]
-    public void HasUnsupportedTrack_stays_quiet_when_reader_decoded_system_unsupported_audio()
-    {
-        Assert.False(MediaDialogRules.HasUnsupportedTrack(
-            videoSupported: true,
-            audioDecodedDirectly: [true, true],
-            audioDecoderSupported: [false, false]));
-    }
-
-    [Fact]
-    public void HasUnsupportedTrack_warns_when_video_or_unhandled_audio_is_unsupported()
-    {
-        Assert.True(MediaDialogRules.HasUnsupportedTrack(
-            videoSupported: false,
-            audioDecodedDirectly: [true],
-            audioDecoderSupported: [true]));
-
-        Assert.True(MediaDialogRules.HasUnsupportedTrack(
-            videoSupported: true,
-            audioDecodedDirectly: [true, false],
-            audioDecoderSupported: [false, false]));
-    }
 }

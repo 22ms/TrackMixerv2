@@ -13,6 +13,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Windows.ApplicationModel;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.Media;
@@ -65,6 +66,7 @@ namespace TrackMixerv2
 
         private string? currentVideo;
         private int _openGeneration;
+        private (int Generation, string Title) _lastProblem;
         private MediaTimelineController? _timeline;
         private MediaPlayer? _mainPlayer;
         /// <summary>Indexed by track; null means the track has no player of its own.</summary>
@@ -179,13 +181,31 @@ namespace TrackMixerv2
             try
             {
                 var mainItem = new MediaPlaybackItem(MediaSource.CreateFromStorageFile(file));
-                bool opened = await OpenAsync(mainPlayer, mainItem);
+                TrackCodec? video = null;
+                TrackCodec[]? audio = null;
+                string? earlyFailure = null;
+                // The decoder can fail while the audio tracks are still opening.
+                mainPlayer.MediaFailed += (_, args) =>
+                {
+                    string detail = FormatMediaFailure(args);
+                    Trace.WriteLine($"Main player MediaFailed for '{filePath}': {detail}");
+                    dispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (audio == null)
+                            earlyFailure = detail;
+                        else
+                            ReportPlaybackProblem(generation, filePath, video, audio, detail);
+                    });
+                };
+                string? openFailure = await OpenAsync(mainPlayer, mainItem);
                 if (generation != _openGeneration)
                     return;
 
-                if (!opened)
+                if (mainItem.VideoTracks.Count > 0)
+                    video = ReadVideoCodec(mainItem.VideoTracks[0]);
+                if (openFailure != null)
                 {
-                    RequestUnsupportedCodecDialog(generation);
+                    ReportPlaybackProblem(generation, filePath, video, [], openFailure);
                     return;
                 }
 
@@ -201,15 +221,13 @@ namespace TrackMixerv2
                 if (generation != _openGeneration)
                     return;
 
-                bool videoSupported = mainItem.VideoTracks.Count == 0
-                    || mainItem.VideoTracks[0].SupportInfo.DecoderStatus == MediaDecoderStatus.FullySupported;
-                if (MediaDialogRules.HasUnsupportedTrack(
-                    videoSupported,
-                    trackPlayers.Select(track => track?.AudioOnlySource != null).ToArray(),
-                    audioTracks.Select(track => track.SupportInfo.DecoderStatus == MediaDecoderStatus.FullySupported).ToArray()))
-                {
-                    RequestUnsupportedCodecDialog(generation);
-                }
+                audio = audioTracks
+                    .Select((track, index) => new TrackCodec(
+                        track.GetEncodingProperties().Subtype,
+                        trackPlayers[index]?.AudioOnlySource != null || IsDecodable(track.SupportInfo.DecoderStatus),
+                        trackNames[index]))
+                    .ToArray();
+                ReportPlaybackProblem(generation, filePath, video, audio, earlyFailure);
 
                 if (trackPlayers.Count > 0 && trackPlayers[0] != null)
                     mainPlayer.IsMuted = true;
@@ -240,7 +258,6 @@ namespace TrackMixerv2
                     if (generation == _openGeneration)
                         OnMediaEnded();
                 });
-                mainPlayer.MediaFailed += (_, _) => RequestUnsupportedCodecDialog(generation);
                 ConfigureSystemMediaControls(mainPlayer, filePath, generation);
 
                 MediaLoaded?.Invoke(this, new MediaLoadedEventArgs(filePath, trackNames));
@@ -272,7 +289,7 @@ namespace TrackMixerv2
                 try
                 {
                     source = await Task.Run(() => new AudioTrackSource(path, streamIndex, PlaybackRates.MaxTransportRate));
-                    if (await OpenAsync(player, MediaSource.CreateFromMediaStreamSource(source.MediaStreamSource)))
+                    if (await OpenAsync(player, MediaSource.CreateFromMediaStreamSource(source.MediaStreamSource)) == null)
                         return new TrackPlayer(player, source);
                 }
                 catch (Exception ex) when (ex is COMException or ArgumentOutOfRangeException)
@@ -297,7 +314,7 @@ namespace TrackMixerv2
             // second time, so it is only used when Media Foundation can't read the track alone.
             player.IsVideoFrameServerEnabled = true;
             var item = new MediaPlaybackItem(MediaSource.CreateFromStorageFile(file));
-            if (await OpenAsync(player, item))
+            if (await OpenAsync(player, item) == null)
             {
                 item.AudioTracks.SelectedIndex = trackIndex;
                 return new TrackPlayer(player, null);
@@ -316,14 +333,16 @@ namespace TrackMixerv2
             return player;
         }
 
-        private static async Task<bool> OpenAsync(MediaPlayer player, IMediaPlaybackSource source)
+        /// <summary>Returns null once the media is open, otherwise why it failed.</summary>
+        private static async Task<string?> OpenAsync(MediaPlayer player, IMediaPlaybackSource source)
         {
-            var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            TypedEventHandler<MediaPlayer, object> opened = (_, _) => result.TrySetResult(true);
+            var result = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            TypedEventHandler<MediaPlayer, object> opened = (_, _) => result.TrySetResult(null);
             TypedEventHandler<MediaPlayer, MediaPlayerFailedEventArgs> failed = (_, args) =>
             {
-                Trace.WriteLine($"Media failed: {args.Error} {args.ErrorMessage}");
-                result.TrySetResult(false);
+                string detail = FormatMediaFailure(args);
+                Trace.WriteLine($"Media failed: {detail}");
+                result.TrySetResult(detail);
             };
 
             player.MediaOpened += opened;
@@ -335,7 +354,7 @@ namespace TrackMixerv2
             }
             catch (TimeoutException)
             {
-                return false;
+                return $"no response after {OpenTimeout.TotalSeconds:0} s";
             }
             finally
             {
@@ -891,31 +910,81 @@ namespace TrackMixerv2
             EndTemporaryRate();
         }
 
-        private void RequestUnsupportedCodecDialog(int mediaGeneration)
+        private static string FormatMediaFailure(MediaPlayerFailedEventArgs args)
+        {
+            string hr = args.ExtendedErrorCode != null ? $" 0x{args.ExtendedErrorCode.HResult:X8}" : "";
+            string msg = string.IsNullOrWhiteSpace(args.ErrorMessage) ? "" : $" ({args.ErrorMessage.Trim()})";
+            return $"{args.Error}{hr}{msg}";
+        }
+
+        private static TrackCodec ReadVideoCodec(VideoTrack track) =>
+            new(track.GetEncodingProperties().Subtype, IsDecodable(track.SupportInfo.DecoderStatus));
+
+        private static bool IsDecodable(MediaDecoderStatus status) =>
+            status is MediaDecoderStatus.FullySupported or MediaDecoderStatus.Degraded;
+
+        private void ReportPlaybackProblem(int generation, string filePath, TrackCodec? video, IReadOnlyList<TrackCodec> audio, string? failure)
         {
             if (UiTestBootstrap.IsEnabled)
                 return;
 
-            dispatcherQueue.TryEnqueue(() => _ = ShowUnsupportedCodecDialogAsync(mediaGeneration));
+            PlaybackProblem? problem = PlaybackProblem.Diagnose(video, audio, failure, Path.GetExtension(filePath), AppVersion());
+            if (problem != null)
+                dispatcherQueue.TryEnqueue(() => _ = ShowPlaybackProblemAsync(generation, problem));
         }
 
-        private async Task ShowUnsupportedCodecDialogAsync(int mediaGeneration)
+        private async Task ShowPlaybackProblemAsync(int generation, PlaybackProblem problem)
         {
-            if (!MediaDialogRules.ShouldShowForOpenGeneration(mediaGeneration, _openGeneration))
+            if (!MediaDialogRules.ShouldShowForOpenGeneration(generation, _openGeneration))
                 return;
 
             if (!MediaDialogRules.ShouldShowCodecFailureDialog(currentVideo, File.Exists(currentVideo)))
                 return;
 
+            // MediaFailed can fire more than once for the same clip.
+            if (_lastProblem == (generation, problem.Title))
+                return;
+            _lastProblem = (generation, problem.Title);
+
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = "Audio/video codec might be unsupported. Audio/video might not play.",
-                Content = "Download the appropiate Audio/video Extension (e.g. AV1, HEVC, VP9, Web Media Extensions) from the Microsoft Store or check the Discord for support.",
+                Title = problem.Title,
+                Content = new TextBlock { Text = problem.Message, TextWrapping = TextWrapping.Wrap },
                 CloseButtonText = "Dismiss"
             };
+            if (problem.StoreProductId != null)
+                dialog.PrimaryButtonText = "Open Microsoft Store";
+            else if (problem.Details != null)
+                dialog.PrimaryButtonText = "Copy details";
 
-            await ContentDialogPresenter.ShowAsync(dialog);
+            if (await ContentDialogPresenter.ShowAsync(dialog) != ContentDialogResult.Primary)
+                return;
+
+            if (problem.StoreProductId != null)
+            {
+                await Windows.System.Launcher.LaunchUriAsync(new Uri($"ms-windows-store://pdp/?ProductId={problem.StoreProductId}"));
+            }
+            else
+            {
+                var data = new DataPackage();
+                data.SetText(problem.Details);
+                Clipboard.SetContent(data);
+                Clipboard.Flush();
+            }
+        }
+
+        private static string AppVersion()
+        {
+            try
+            {
+                PackageVersion version = Package.Current.Id.Version;
+                return $"{version.Major}.{version.Minor}.{version.Build}.{version.Revision}";
+            }
+            catch (InvalidOperationException)
+            {
+                return "(unpackaged)";
+            }
         }
     }
 }
