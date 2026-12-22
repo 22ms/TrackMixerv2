@@ -921,19 +921,53 @@ namespace TrackMixerv2
                 IsTabStop = false,
                 UseSystemFocusVisuals = false,
                 Margin = margin,
-                TickFrequency = 100,
-                TickPlacement = TickPlacement.Inline,
                 Orientation = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 VerticalAlignment = VerticalAlignment.Center,
                 Maximum = VolumeScale.MaxPosition,
                 Minimum = 0,
             };
+            volumeSlider.Loaded += AddFullVolumeGap;
             volumeSlider.ValueChanged += (_, args) => ApplyBoostColor(volumeSlider, VolumeScale.ToVolume(args.NewValue));
             SliderWheelBehavior.SetStepSetting(volumeSlider, SliderStepSetting.Volume);
             AutomationProperties.SetAutomationId(volumeSlider, automationId);
             AutomationProperties.SetName(volumeSlider, accessibleName);
             return volumeSlider;
+        }
+
+        // Inline slider ticks render only 1 px wide, so the gap at 100% is a rectangle behind the thumb.
+        private static void AddFullVolumeGap(object sender, RoutedEventArgs e)
+        {
+            var slider = (Slider)sender;
+            if (VisualTreeHelper.GetChildrenCount(slider) == 0
+                || (VisualTreeHelper.GetChild(slider, 0) as FrameworkElement)?.FindName("HorizontalThumb") is not Thumb thumb
+                || thumb.Parent is not Grid track)
+                return;
+
+            slider.Loaded -= AddFullVolumeGap;
+            const double width = 3;
+            var gap = new Microsoft.UI.Xaml.Shapes.Rectangle
+            {
+                Width = width,
+                Height = 4,
+                Fill = Application.Current.Resources["SolidBackgroundFillColorTertiaryBrush"] as Brush,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false,
+            };
+            Grid.SetRowSpan(gap, 3);
+            Grid.SetColumnSpan(gap, 3);
+            track.Children.Insert(track.Children.IndexOf(thumb), gap);
+
+            void Place()
+            {
+                double center = thumb.ActualWidth / 2
+                    + (track.ActualWidth - thumb.ActualWidth) * VolumeScale.ToPosition(100) / VolumeScale.MaxPosition;
+                gap.Margin = new Thickness(Math.Max(0, center - width / 2), 0, 0, 0);
+            }
+
+            track.SizeChanged += (_, _) => Place();
+            Place();
         }
 
         // Above 100% the track is amplified; the fill switches to the caution color so it
