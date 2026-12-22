@@ -37,6 +37,10 @@ public static class TrackMetadataStore
         FileTimeCache.Remove(path);
     }
 
+    /// <summary>False while the file's drive is not connected: the clip is probably still on it.</summary>
+    internal static bool IsGone(string path) =>
+        !File.Exists(path) && Directory.Exists(Path.GetPathRoot(path));
+
     public static bool TryGetOrRelink(
         Dictionary<string, TrackMetadata> metadata,
         string path,
@@ -72,7 +76,7 @@ public static class TrackMetadataStore
             return false;
         }
 
-        var stale = candidates.Where(c => !File.Exists(c.key)).ToList();
+        var stale = candidates.Where(c => IsGone(c.key)).ToList();
         if (stale.Count != 1)
         {
             entry = null;
@@ -114,7 +118,7 @@ public static class TrackMetadataStore
                 .ToList();
         }
 
-        staleKeys = staleKeys.Where(key => !File.Exists(key)).ToList();
+        staleKeys = staleKeys.Where(IsGone).ToList();
         if (staleKeys.Count == 0 || liveVideoPaths.Count == 0)
             return false;
 

@@ -247,7 +247,7 @@ public static class PlaylistIndexCache
         {
             bool hasMissingRated;
             lock (AppState.TrackMetadataLock)
-                hasMissingRated = AppState.TRACK_METADATA.Any(pair => pair.Value.Rating > 0 && !File.Exists(pair.Key));
+                hasMissingRated = AppState.TRACK_METADATA.Any(pair => pair.Value.Rating > 0 && TrackMetadataStore.IsGone(pair.Key));
 
             if (hasMissingRated)
             {

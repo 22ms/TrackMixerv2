@@ -124,6 +124,34 @@ public sealed class RatingPlaylistScenarioTests : IDisposable
         Assert.False(AppState.TRACK_METADATA.ContainsKey(oldMissingMp4));
     }
 
+    [Fact]
+    public void Rating_stays_with_the_original_while_its_drive_is_disconnected()
+    {
+        char unusedDrive = Enumerable.Range('D', 'Z' - 'D' + 1)
+            .Select(letter => (char)letter)
+            .First(letter => !Directory.Exists($@"{letter}:\"));
+        string original = $@"{unusedDrive}:\Clips\Replay 2024-01-01.mp4";
+        string copy = _library.AddClip("Replay 2024-01-01.mp4", DateTime.Now.AddHours(-1));
+        AppState.TRACK_METADATA[original] = new TrackMetadata(88, new List<double> { 70, 90 });
+
+        Assert.False(TrackMetadataStore.TryGetOrRelink(AppState.TRACK_METADATA, copy, out _, out bool relinked));
+        Assert.False(relinked);
+        Assert.Empty(PlaylistIndexCache.GetRating(AppState.ROOT_FOLDERS!, TimeSpan.FromDays(30)).OrderedPaths);
+        Assert.Equal(88, AppState.TRACK_METADATA[original].Rating);
+        Assert.False(AppState.TRACK_METADATA.ContainsKey(copy));
+    }
+
+    [Fact]
+    public void Rating_playlist_relinks_a_clip_moved_on_a_connected_drive()
+    {
+        string moved = _library.AddClip("new\\Replay 2024-01-02.mkv", DateTime.Now.AddHours(-1));
+        string old = Path.Combine(_library.RootPath, "old", "Replay 2024-01-02.mp4");
+        AppState.TRACK_METADATA[old] = new TrackMetadata(64, new List<double> { 100 });
+
+        Assert.Equal(moved, Assert.Single(PlaylistIndexCache.GetRating(AppState.ROOT_FOLDERS!, TimeSpan.FromDays(30)).OrderedPaths));
+        Assert.False(AppState.TRACK_METADATA.ContainsKey(old));
+    }
+
     public void Dispose()
     {
         _library.Dispose();
