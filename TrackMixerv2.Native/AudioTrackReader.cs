@@ -28,11 +28,13 @@ public sealed class AudioTrackReader : IDisposable
     private readonly uint _streamIndex;
     private readonly Mp4PcmFormat? _rawPcm;
     private IMFSourceReader? _reader;
+    private Mp4PcmFile? _pcmFile;
     private TimeSpan? _discardBefore;
 
     public uint SampleRate { get; }
     public uint Channels { get; }
     public TimeSpan Duration { get; }
+    internal bool ReadsFileDirectly => _pcmFile != null;
 
     public unsafe AudioTrackReader(string path, uint streamIndex)
     {
@@ -73,6 +75,8 @@ public sealed class AudioTrackReader : IDisposable
                 }
 
                 Duration = ReadDuration(reader);
+                if (_rawPcm is Mp4PcmFormat format)
+                    _pcmFile = OpenPcmFile(reader, path, streamIndex, format, Channels, SampleRate);
             }
             finally
             {
@@ -84,11 +88,23 @@ public sealed class AudioTrackReader : IDisposable
             Dispose();
             throw;
         }
+
+        if (_pcmFile != null)
+        {
+            Marshal.ReleaseComObject(reader);
+            _reader = null;
+        }
     }
 
     /// <summary>Returns false at the end of the stream or after disposal.</summary>
     public bool TryRead(out byte[] pcm, out TimeSpan timestamp, out TimeSpan duration)
     {
+        lock (_lock)
+        {
+            if (_pcmFile != null)
+                return _pcmFile.TryRead(out pcm, out timestamp, out duration);
+        }
+
         if (_rawPcm is Mp4PcmFormat rawFormat)
             return TryReadRawMp4Pcm(rawFormat, out pcm, out timestamp, out duration);
 
@@ -134,7 +150,8 @@ public sealed class AudioTrackReader : IDisposable
         return false;
     }
 
-    // ISO BMFF stores PCM as one audio frame per sample, so coalesce into ~20 ms chunks.
+    // Only for layouts Mp4PcmFile can't read. ISO BMFF stores PCM as one audio frame per sample,
+    // so coalesce into ~20 ms chunks.
     private bool TryReadRawMp4Pcm(Mp4PcmFormat format, out byte[] pcm, out TimeSpan timestamp, out TimeSpan duration)
     {
         int rawFrameBytes = (int)Channels * format.BytesPerSample;
@@ -214,6 +231,7 @@ public sealed class AudioTrackReader : IDisposable
     {
         lock (_lock)
         {
+            _pcmFile?.Seek(position);
             if (_reader == null)
                 return;
 
@@ -232,6 +250,8 @@ public sealed class AudioTrackReader : IDisposable
     {
         lock (_lock)
         {
+            _pcmFile?.Dispose();
+            _pcmFile = null;
             if (_reader == null)
                 return;
 
@@ -295,6 +315,35 @@ public sealed class AudioTrackReader : IDisposable
         }
 
         return type;
+    }
+
+    private static Mp4PcmFile? OpenPcmFile(IMFSourceReader reader, string path, uint streamIndex, Mp4PcmFormat format, uint channels, uint sampleRate)
+    {
+        int pcmIndex = 0;
+        int pcmCount = 0;
+        for (uint stream = 0; ; stream++)
+        {
+            IMFMediaType type;
+            try
+            {
+                reader.GetNativeMediaType(stream, 0, out type);
+            }
+            catch (COMException ex) when (ex.HResult == MF_E_INVALIDSTREAMNUMBER)
+            {
+                break;
+            }
+
+            type.GetGUID(PInvoke.MF_MT_SUBTYPE, out Guid subtype);
+            Marshal.ReleaseComObject(type);
+            if (!Mp4PcmFormat.IsPcmSubtype(subtype))
+                continue;
+
+            if (stream < streamIndex)
+                pcmIndex++;
+            pcmCount++;
+        }
+
+        return Mp4PcmFile.TryOpen(path, pcmIndex, pcmCount, format, channels, sampleRate);
     }
 
     private static unsafe bool TryDetectRawMp4Pcm(IMFMediaType nativeType, out Mp4PcmFormat format)

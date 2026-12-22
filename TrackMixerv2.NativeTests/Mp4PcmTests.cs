@@ -101,6 +101,44 @@ public sealed class Mp4PcmTests
         }
     }
 
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("-movflags +hybrid_fragmented", true)]
+    [InlineData("-c:a:1 aac", true)]
+    [InlineData("-movflags +frag_keyframe", false)]
+    public async Task Every_track_reads_to_the_end_in_each_mp4_layout(string layout, bool readsFileDirectly)
+    {
+        int[] frequencies = [220, 440, 880];
+        string path = GenerateMp4("testsrc=s=160x120:r=30:d=3", "-c:v libx264 -preset ultrafast -g 30", "pcm_f32le", frequencies, 3, layout);
+        try
+        {
+            uint[] streamIds = await GetAudioStreamIdsAsync(path);
+            Assert.Equal(3, streamIds.Length);
+            for (int track = 0; track < 3; track++)
+            {
+                using var reader = new AudioTrackReader(path, streamIds[track]);
+                bool isPcm = !layout.Contains("aac") || track != 1;
+                Assert.Equal(readsFileDirectly && isPcm, reader.ReadsFileDirectly);
+
+                var samples = new List<float>();
+                TimeSpan end = TimeSpan.Zero;
+                while (reader.TryRead(out byte[] pcm, out TimeSpan timestamp, out TimeSpan duration))
+                {
+                    Assert.InRange(Math.Abs((timestamp - end).TotalMilliseconds), 0, isPcm ? 0.1 : 25);
+                    end = timestamp + duration;
+                    samples.AddRange(MemoryMarshal.Cast<byte, float>(pcm).ToArray());
+                }
+
+                Assert.InRange(end.TotalSeconds, 2.95, 3.05);
+                Assert.InRange(Fixtures.EstimateFrequency(samples, 2, reader.SampleRate), frequencies[track] * 0.97, frequencies[track] * 1.03);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public async Task AudioTrackSource_plays_fpcm_mp4_tracks_on_timeline()
     {
@@ -144,6 +182,88 @@ public sealed class Mp4PcmTests
         }
     }
 
+    [Fact]
+    public async Task Six_track_av1_recording_with_float_pcm_plays_every_track_in_sync()
+    {
+        string path = GenerateMp4(
+            "testsrc2=s=2560x1440:r=60:d=8",
+            "-c:v libsvtav1 -preset 12 -svtav1-params log-level=1",
+            "pcm_f32le",
+            [220, 330, 440, 550, 660, 880],
+            durationSeconds: 8);
+        double[] expectedFreqs = [220, 330, 440, 550, 660, 880];
+        var players = new List<MediaPlayer>();
+        var sources = new List<AudioTrackSource>();
+        try
+        {
+            uint[] streamIds = await GetAudioStreamIdsAsync(path);
+            Assert.Equal(6, streamIds.Length);
+            for (int track = 0; track < 6; track++)
+            {
+                using var reader = new AudioTrackReader(path, streamIds[track]);
+                var samples = new List<float>();
+                while (samples.Count < reader.SampleRate && reader.TryRead(out byte[] pcm, out _, out _))
+                    samples.AddRange(MemoryMarshal.Cast<byte, float>(pcm).ToArray());
+                Assert.InRange(
+                    Fixtures.EstimateFrequency(samples, (int)reader.Channels, reader.SampleRate),
+                    expectedFreqs[track] * 0.97,
+                    expectedFreqs[track] * 1.03);
+            }
+
+            var main = new MediaPlayer { AutoPlay = false, IsMuted = true, Volume = 0, IsVideoFrameServerEnabled = true };
+            main.CommandManager.IsEnabled = false;
+            players.Add(main);
+            var file = await StorageFile.GetFileFromPathAsync(path);
+            await OpenAsync(main, new MediaPlaybackItem(MediaSource.CreateFromStorageFile(file)));
+            foreach (uint streamId in streamIds)
+            {
+                var source = new AudioTrackSource(path, streamId);
+                var player = new MediaPlayer { AutoPlay = false, IsMuted = true, Volume = 0 };
+                player.CommandManager.IsEnabled = false;
+                sources.Add(source);
+                players.Add(player);
+                await OpenAsync(player, MediaSource.CreateFromMediaStreamSource(source.MediaStreamSource));
+            }
+
+            var timeline = new MediaTimelineController();
+            foreach (var player in players)
+                player.TimelineController = timeline;
+            timeline.Start();
+            await Task.Delay(1500);
+            AssertInSync(expectedPosition: 1.5);
+
+            timeline.Position = TimeSpan.FromSeconds(4);
+            await Task.Delay(1000);
+            AssertInSync(expectedPosition: 5);
+
+            timeline.Position = TimeSpan.FromSeconds(1);
+            timeline.ClockRate = 2;
+            await Task.Delay(1500);
+            AssertInSync(expectedPosition: 4);
+
+            void AssertInSync(double expectedPosition)
+            {
+                TimeSpan reference = main.PlaybackSession.Position;
+                Assert.InRange(reference.TotalSeconds, expectedPosition - 1, expectedPosition + 1);
+                foreach (var player in players)
+                {
+                    Assert.Equal(MediaPlaybackState.Playing, player.PlaybackSession.PlaybackState);
+                    Assert.InRange(Math.Abs((player.PlaybackSession.Position - reference).TotalMilliseconds), 0, 40 * timeline.ClockRate);
+                }
+                foreach (var source in sources)
+                    Assert.InRange(source.LastSampleEnd.TotalSeconds, timeline.Position.TotalSeconds - 0.25, timeline.Position.TotalSeconds + 5);
+            }
+        }
+        finally
+        {
+            foreach (var player in players)
+                player.Dispose();
+            foreach (var source in sources)
+                source.Dispose();
+            File.Delete(path);
+        }
+    }
+
     private static float ConvertSingle(Mp4PcmFormat format, byte[] raw)
     {
         byte[] dst = new byte[4];
@@ -169,15 +289,23 @@ public sealed class Mp4PcmTests
         return buf;
     }
 
-    private static string GeneratePcmMp4(string audioCodec, int durationSeconds)
+    private static string GeneratePcmMp4(string audioCodec, int durationSeconds) =>
+        GenerateMp4(
+            $"testsrc=s=160x120:r=30:d={durationSeconds}",
+            "-c:v libx264 -preset ultrafast",
+            audioCodec,
+            [330, 660],
+            durationSeconds);
+
+    private static string GenerateMp4(string videoSource, string videoCodec, string audioCodec, int[] frequencies, int durationSeconds, string extraArguments = "")
     {
         string path = Path.Combine(Path.GetTempPath(), $"tm-pcm-{audioCodec}-{Guid.NewGuid():N}.mp4");
+        string audioInputs = string.Concat(frequencies.Select(frequency =>
+            $"-f lavfi -i sine=frequency={frequency}:sample_rate=48000:duration={durationSeconds} "));
+        string audioMaps = string.Concat(frequencies.Select((_, index) => $"-map {index + 1}:a:0 "));
         var psi = new ProcessStartInfo("ffmpeg",
-            $"-v error -y -f lavfi -i testsrc=s=160x120:r=30:d={durationSeconds} " +
-            $"-f lavfi -i sine=frequency=330:sample_rate=48000:duration={durationSeconds} " +
-            $"-f lavfi -i sine=frequency=660:sample_rate=48000:duration={durationSeconds} " +
-            $"-map 0:v:0 -map 1:a:0 -map 2:a:0 -c:v libx264 -preset ultrafast -pix_fmt yuv420p " +
-            $"-c:a {audioCodec} -ac 2 -movflags +faststart \"{path}\"")
+            $"-v error -y -f lavfi -i {videoSource} {audioInputs}-map 0:v:0 {audioMaps}" +
+            $"{videoCodec} -pix_fmt yuv420p -c:a {audioCodec} -ac 2 {(extraArguments.Contains("movflags") ? "" : "-movflags +faststart ")}{extraArguments} \"{path}\"")
         {
             RedirectStandardError = true,
             UseShellExecute = false,

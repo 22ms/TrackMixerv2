@@ -9,6 +9,8 @@ internal readonly record struct Mp4PcmFormat(bool IsFloat, bool IsLittleEndian, 
     private static readonly Guid FpcmSubtype = new("6670636D-767A-494D-B478-F29D25DC9037");
     private static readonly Guid IpcmSubtype = new("6970636D-767A-494D-B478-F29D25DC9037");
 
+    public static bool IsPcmSubtype(Guid subtype) => subtype == FpcmSubtype || subtype == IpcmSubtype;
+
     public int BytesPerSample => BitsPerSample / 8;
 
     public static bool TryDetect(Guid subtype, ReadOnlySpan<byte> sampleDescription, uint fallbackBitsPerSample, out Mp4PcmFormat format)
