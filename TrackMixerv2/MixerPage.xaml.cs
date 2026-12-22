@@ -44,6 +44,7 @@ namespace TrackMixerv2
         private readonly KeybindHoldRecordingState _holdRecordingState = new();
         private CancellationTokenSource? _holdModifierRecordingCts;
         private bool _mixerToolsInTransport;
+        private bool _isFullScreen;
         private bool _deleteConfirmed;
         private TextBlock? _exportButtonLabel;
         private TextBlock? _deleteButtonLabel;
@@ -53,7 +54,6 @@ namespace TrackMixerv2
         private HorizontalAlignment _deleteHorizontalAlignment;
         private double _exportMinWidth;
         private double _deleteMinWidth;
-        private Thickness _playlistControlsMargin;
         private double _ratingSliderWidth;
         private double _ratingSliderMinWidth;
         private double _ratingSliderMaxWidth;
@@ -73,6 +73,9 @@ namespace TrackMixerv2
             _holdKeyTimer.Tick += (_, _) => UpdateHoldKeys();
             MixedMediaPlayer.Loaded += MixedMediaPlayer_Loaded;
             MixedMediaPlayer.FullScreenToggleRequested += MixedMediaPlayer_FullScreenToggleRequested;
+            MixedMediaPlayer.SidePanelToggleRequested += MixedMediaPlayer_SidePanelToggleRequested;
+            MixedMediaPlayer.ControlBarPinToggleRequested += MixedMediaPlayer_ControlBarPinToggleRequested;
+            MixedMediaPlayer.ControlBarSizeChanged += MixedMediaPlayer_ControlBarSizeChanged;
             MixedMediaPlayer.MediaOpening += MixedMediaPlayer_MediaOpening;
             MixedMediaPlayer.MediaLoaded += MixedMediaPlayer_MediaLoaded;
             MixedMediaPlayer.PlaybackStateChanged += MixedMediaPlayer_PlaybackStateChanged;
@@ -95,6 +98,7 @@ namespace TrackMixerv2
         {
             KeybindApplicator.ApplyToMixerPage(this);
             RefreshKeybindList();
+            ApplyControlBarPinState();
             _holdKeyTimer.Start();
         }
 
@@ -429,7 +433,48 @@ namespace TrackMixerv2
             MainWindow.Instance?.TogglePlayerFullScreen(MixedMediaPlayer);
         }
 
-        public void SetFullscreenTransportToolsVisible(bool visible)
+        private void MixedMediaPlayer_SidePanelToggleRequested(object sender, EventArgs e) =>
+            ToggleLayoutSetting(LocalSettingsStore.Keys.SidePanelCollapsed);
+
+        private void MixedMediaPlayer_ControlBarPinToggleRequested(object sender, EventArgs e)
+        {
+            ToggleLayoutSetting(LocalSettingsStore.Keys.ControlBarUnpinned);
+            ApplyControlBarPinState();
+        }
+
+        private void MixedMediaPlayer_ControlBarSizeChanged(object sender, EventArgs e) => ApplySidePanelState();
+
+        private void ToggleLayoutSetting(string key)
+        {
+            LocalSettingsStore.SetBool(key, !LocalSettingsStore.GetBool(key));
+            ApplySidePanelState();
+        }
+
+        private void ApplyControlBarPinState()
+        {
+            MixedMediaPlayer.SetControlBarPinned(!LocalSettingsStore.GetBool(LocalSettingsStore.Keys.ControlBarUnpinned));
+            ApplySidePanelState();
+        }
+
+        public void SetFullScreen(bool isFullScreen)
+        {
+            _isFullScreen = isFullScreen;
+            ApplySidePanelState();
+        }
+
+        // Other tabs pick up a changed setting when they are shown, through MixerPage_Loaded.
+        private void ApplySidePanelState()
+        {
+            bool collapsed = LocalSettingsStore.GetBool(LocalSettingsStore.Keys.SidePanelCollapsed);
+            if (collapsed)
+                CancelKeybindRecording();
+            SidePanel.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+            MixedMediaPlayer.SetSidePanelWidth(collapsed ? 0 : SidePanel.Width);
+            SidePanel.Margin = new Thickness(0, 0, 0, MixedMediaPlayer.DockedControlBarHeight);
+            SetTransportToolsVisible(_isFullScreen || collapsed);
+        }
+
+        private void SetTransportToolsVisible(bool visible)
         {
             var control = MixedMediaPlayer?.customMixedMediaPlayerControl;
             if (control?.FullscreenMixerToolsHost == null)
@@ -438,7 +483,7 @@ namespace TrackMixerv2
             if (visible && !_mixerToolsInTransport)
                 MoveMixerToolsToTransport(control);
             else if (!visible && _mixerToolsInTransport)
-                RestoreMixerToolsToBottomPanel();
+                RestoreMixerToolsToSidePanel();
         }
 
         private void MoveMixerToolsToTransport(MixedMediaPlayerControl control)
@@ -448,8 +493,8 @@ namespace TrackMixerv2
 
             ExportDeleteRow.Children.Remove(ExportButton);
             ExportDeleteRow.Children.Remove(DeleteVideoButton);
-            RatingPlaylistRow.Children.Remove(RatingControlsGrid);
-            RatingPlaylistRow.Children.Remove(PlaylistControlsStack);
+            MixerToolsGrid.Children.Remove(RatingControlsGrid);
+            MixerToolsGrid.Children.Remove(PlaylistControlsStack);
 
             control.FullscreenMixerToolsLeadingHost.Children.Add(ExportButton);
             control.FullscreenMixerToolsLeadingHost.Children.Add(DeleteVideoButton);
@@ -461,7 +506,7 @@ namespace TrackMixerv2
             _mixerToolsInTransport = true;
         }
 
-        private void RestoreMixerToolsToBottomPanel()
+        private void RestoreMixerToolsToSidePanel()
         {
             var control = MixedMediaPlayer?.customMixedMediaPlayerControl;
             if (control == null)
@@ -477,10 +522,8 @@ namespace TrackMixerv2
             ExportDeleteRow.Children.Add(DeleteVideoButton);
             Grid.SetColumn(DeleteVideoButton, 1);
 
-            RatingPlaylistRow.Children.Add(RatingControlsGrid);
-            Grid.SetColumn(RatingControlsGrid, 0);
-            RatingPlaylistRow.Children.Add(PlaylistControlsStack);
-            Grid.SetColumn(PlaylistControlsStack, 1);
+            MixerToolsGrid.Children.Add(RatingControlsGrid);
+            MixerToolsGrid.Children.Add(PlaylistControlsStack);
 
             control.FullscreenMixerToolsHost.Visibility = Visibility.Collapsed;
             RestoreFullscreenCompactStyles();
@@ -532,8 +575,7 @@ namespace TrackMixerv2
             RatingSlider.MaxWidth = 128;
             RatingControlsGrid.MinWidth = 140;
 
-            _playlistControlsMargin = PlaylistControlsStack.Margin;
-            PlaylistControlsStack.Margin = new Thickness(0);
+            PlaylistDivider.Visibility = Visibility.Visible;
         }
 
         private void RestoreFullscreenCompactStyles()
@@ -559,7 +601,7 @@ namespace TrackMixerv2
             RatingSlider.MaxWidth = _ratingSliderMaxWidth;
             RatingControlsGrid.MinWidth = _ratingControlsMinWidth;
 
-            PlaylistControlsStack.Margin = _playlistControlsMargin;
+            PlaylistDivider.Visibility = Visibility.Collapsed;
         }
 
         private async void OpenLink_Click(object sender, RoutedEventArgs e)
@@ -1007,7 +1049,7 @@ namespace TrackMixerv2
         public void Dispose()
         {
             if (_mixerToolsInTransport)
-                RestoreMixerToolsToBottomPanel();
+                RestoreMixerToolsToSidePanel();
 
             _holdKeyTimer.Stop();
             _holdModifierRecordingCts?.Cancel();
@@ -1027,6 +1069,9 @@ namespace TrackMixerv2
             Unloaded -= MixerPage_Unloaded;
             MixedMediaPlayer.Loaded -= MixedMediaPlayer_Loaded;
             MixedMediaPlayer.FullScreenToggleRequested -= MixedMediaPlayer_FullScreenToggleRequested;
+            MixedMediaPlayer.SidePanelToggleRequested -= MixedMediaPlayer_SidePanelToggleRequested;
+            MixedMediaPlayer.ControlBarPinToggleRequested -= MixedMediaPlayer_ControlBarPinToggleRequested;
+            MixedMediaPlayer.ControlBarSizeChanged -= MixedMediaPlayer_ControlBarSizeChanged;
             MixedMediaPlayer.MediaOpening -= MixedMediaPlayer_MediaOpening;
             MixedMediaPlayer.MediaLoaded -= MixedMediaPlayer_MediaLoaded;
             MixedMediaPlayer.PlaybackStateChanged -= MixedMediaPlayer_PlaybackStateChanged;
@@ -1315,7 +1360,7 @@ namespace TrackMixerv2
 
         private void RefreshKeybindList()
         {
-            const int columns = 6;
+            const int columns = 2;
             var items = KeybindStore.DisplayOrder;
             int rows = (items.Count + columns - 1) / columns;
 

@@ -25,6 +25,25 @@
         PointerCaptureLost="MainMediaPlayer_PointerReleased"
         AreTransportControlsEnabled="True"
         Stretch="Uniform" CanDrag="True">
+            <MediaPlayerElement.Template>
+                <!-- Stock template, plus Padding applied to the video only so it can end above the control bar. -->
+                <ControlTemplate TargetType="MediaPlayerElement">
+                    <Grid x:Name="LayoutRoot">
+                        <Border Background="Transparent" />
+                        <Image x:Name="PosterImage"
+                               Visibility="Collapsed"
+                               Source="{TemplateBinding PosterSource}"
+                               Stretch="{TemplateBinding Stretch}" />
+                        <MediaPlayerPresenter x:Name="MediaPlayerPresenter"
+                                              Margin="{TemplateBinding Padding}"
+                                              Stretch="{TemplateBinding Stretch}"
+                                              MediaPlayer="{TemplateBinding MediaPlayer}" />
+                        <ContentPresenter x:Name="TransportControlsPresenter"
+                                          Visibility="{TemplateBinding AreTransportControlsEnabled}" />
+                        <Grid x:Name="TimedTextSourcePresenter" />
+                    </Grid>
+                </ControlTemplate>
+            </MediaPlayerElement.Template>
             <MediaPlayerElement.TransportControls>
                 <local:MixedMediaPlayerControl x:Name="customMixedMediaPlayerControl" x:FieldModifier="public"
                                                IsNextTrackButtonVisible="True"
@@ -34,6 +53,7 @@
                                                IsCompact="False"
                                                IsZoomButtonVisible="False"
                                                IsZoomEnabled="False"
+                                               ShowAndHideAutomatically="False"
                                                Style="{StaticResource customTransportControlsStyle}"
                                                >
                 </local:MixedMediaPlayerControl>

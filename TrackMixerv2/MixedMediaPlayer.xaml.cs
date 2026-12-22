@@ -63,6 +63,12 @@ namespace TrackMixerv2
 
         public event EventHandler? PlaybackStateChanged;
         public event EventHandler? FullScreenToggleRequested;
+        public event EventHandler? SidePanelToggleRequested;
+
+        public event EventHandler? ControlBarPinToggleRequested;
+
+        /// <summary>Raised once the control bar exists and whenever its size changes.</summary>
+        public event EventHandler? ControlBarSizeChanged;
 
         private string? currentVideo;
         private int _openGeneration;
@@ -82,6 +88,9 @@ namespace TrackMixerv2
         private bool _updatingProgress;
         private long _lastScrubSeekTick;
         private bool _controlEventsHooked;
+        private bool _isFullScreen;
+        private double _sidePanelWidth;
+        private bool _controlBarPinned = true;
 
         public MixedMediaPlayer()
         {
@@ -94,11 +103,7 @@ namespace TrackMixerv2
             MainMediaPlayer.DragStarting += MainMediaPlayer_DragStarting;
             customMixedMediaPlayerControl.Loaded += (_, _) => HookControlEvents();
             if (UiTestBootstrap.IsEnabled)
-            {
                 PlaybackDiagnostics.Visibility = Visibility.Visible;
-                // While auto-hidden the bar drops pointer input, which made wheel tests flaky.
-                customMixedMediaPlayerControl.ShowAndHideAutomatically = false;
-            }
         }
 
         public string? CurrentVideo => currentVideo;
@@ -722,6 +727,11 @@ namespace TrackMixerv2
                 return;
 
             _controlEventsHooked = true;
+            if (control.ControlBar != null)
+            {
+                control.ControlBar.SizeChanged += (_, _) => ControlBarSizeChanged?.Invoke(this, EventArgs.Empty);
+                ControlBarSizeChanged?.Invoke(this, EventArgs.Empty);
+            }
             if (control.PlayPauseButton != null)
                 control.PlayPauseButton.Click += (_, _) => TogglePlayPause();
             if (control.PlayPauseButtonOnLeft != null)
@@ -730,6 +740,10 @@ namespace TrackMixerv2
                 control.NextTrackButton.Click += (_, _) => PlayNextTrack();
             if (control.PreviousTrackButton != null)
                 control.PreviousTrackButton.Click += (_, _) => PlayPreviousTrack();
+            if (control.SidePanelButton != null)
+                control.SidePanelButton.Click += (_, _) => SidePanelToggleRequested?.Invoke(this, EventArgs.Empty);
+            if (control.PinControlBarButton != null)
+                control.PinControlBarButton.Click += (_, _) => ControlBarPinToggleRequested?.Invoke(this, EventArgs.Empty);
             if (control.FullScreenButton != null)
                 control.FullScreenButton.Click += (_, _) => FullScreenToggleRequested?.Invoke(this, EventArgs.Empty);
             foreach (RadioMenuFlyoutItem? option in new[] { control.AutoplayForwardOption, control.AutoplayBackwardOption, control.AutoplayOffOption })
@@ -846,8 +860,61 @@ namespace TrackMixerv2
             }
         }
 
-        public void SetFullScreenButtonState(bool isFullScreen)
+        /// <summary>Height the pinned control bar takes below the video; 0 while it overlays the video.</summary>
+        public double DockedControlBarHeight =>
+            IsControlBarOverlay ? 0 : customMixedMediaPlayerControl.ControlBar?.ActualHeight ?? 0;
+
+        private bool IsControlBarOverlay => _isFullScreen || !_controlBarPinned;
+
+        /// <summary>Space on the right that the video leaves free in windowed mode.</summary>
+        public void SetSidePanelWidth(double width)
         {
+            _sidePanelWidth = width;
+            UpdatePlacement();
+            if (customMixedMediaPlayerControl.SidePanelButton != null)
+                ToolTipService.SetToolTip(customMixedMediaPlayerControl.SidePanelButton, width > 0 ? "Hide panel" : "Show panel");
+        }
+
+        /// <summary>Pinned, the control bar sits below the video; unpinned, it overlays the video and auto-hides.</summary>
+        public void SetControlBarPinned(bool pinned)
+        {
+            _controlBarPinned = pinned;
+            ApplyControlBarMode();
+            if (customMixedMediaPlayerControl.PinControlBarSymbol != null)
+                customMixedMediaPlayerControl.PinControlBarSymbol.Glyph = ((char)(pinned ? Symbol.UnPin : Symbol.Pin)).ToString();
+            if (customMixedMediaPlayerControl.PinControlBarButton != null)
+                ToolTipService.SetToolTip(customMixedMediaPlayerControl.PinControlBarButton, pinned ? "Hide controls when idle" : "Keep controls visible");
+        }
+
+        private void UpdatePlacement()
+        {
+            double right = _isFullScreen ? 0 : _sidePanelWidth;
+            MainMediaPlayer.Padding = new Thickness(0, 0, right, DockedControlBarHeight);
+            // Docked, the bar spans the window below the side panel; as an overlay it must not cover the panel.
+            if (customMixedMediaPlayerControl.ControlBar != null)
+                customMixedMediaPlayerControl.ControlBar.Margin = new Thickness(0, 0, IsControlBarOverlay ? right : 0, 0);
+        }
+
+        private void ApplyControlBarMode()
+        {
+            // While auto-hidden the bar drops pointer input, which made wheel tests flaky.
+            customMixedMediaPlayerControl.ShowAndHideAutomatically = IsControlBarOverlay && !UiTestBootstrap.IsEnabled;
+            // Switching auto-hide on does not start its timer; Show does.
+            customMixedMediaPlayerControl.Show();
+            VisualStateManager.GoToState(customMixedMediaPlayerControl, IsControlBarOverlay ? "Overlay" : "Docked", false);
+            UpdatePlacement();
+        }
+
+        public void SetFullScreen(bool isFullScreen)
+        {
+            _isFullScreen = isFullScreen;
+            ApplyControlBarMode();
+            Visibility windowedOnly = isFullScreen ? Visibility.Collapsed : Visibility.Visible;
+            if (customMixedMediaPlayerControl.SidePanelButton != null)
+                customMixedMediaPlayerControl.SidePanelButton.Visibility = windowedOnly;
+            if (customMixedMediaPlayerControl.PinControlBarButton != null)
+                customMixedMediaPlayerControl.PinControlBarButton.Visibility = windowedOnly;
+
             if (customMixedMediaPlayerControl?.FullScreenSymbol != null)
                 customMixedMediaPlayerControl.FullScreenSymbol.Glyph = isFullScreen
                     ? ((char)Symbol.BackToWindow).ToString()

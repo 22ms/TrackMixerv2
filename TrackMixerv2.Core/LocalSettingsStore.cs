@@ -22,6 +22,8 @@ public static class LocalSettingsStore
         public const string SpeedBoostRate = "SpeedBoostRate";
         public const string SpeedSlowRate = "SpeedSlowRate";
         public const string TransportRatesJson = "TransportRatesJson";
+        public const string SidePanelCollapsed = "SidePanelCollapsed";
+        public const string ControlBarUnpinned = "ControlBarUnpinned";
         public const string RootFoldersJson = "RootFoldersJson";
     }
 

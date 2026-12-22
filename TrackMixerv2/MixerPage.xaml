@@ -26,11 +26,7 @@
 
             <RowDefinition Height="Auto"/>
 
-            <RowDefinition Height="Auto"/>
-
             <RowDefinition Height="*"/>
-
-            <RowDefinition Height="Auto"/>
 
         </Grid.RowDefinitions>
 
@@ -256,15 +252,7 @@
 
 
 
-        <Border BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefault}" Grid.Row="1" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
-
-            <TextBlock Margin="0,8,0,8" x:Name="VideoTitle" AutomationProperties.AutomationId="VideoTitle" Text="No clip selected" Style="{ThemeResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" TextAlignment="Center"/>
-
-        </Border>
-
-
-
-        <Border Grid.Row="2">
+        <Border Grid.Row="1">
 
             <local:MixedMediaPlayer x:FieldModifier="public" x:Name="MixedMediaPlayer"/>
 
@@ -272,33 +260,43 @@
 
 
 
-        <Border Grid.Row="3"
+        <!-- Lies over the free space the player leaves on its right, above the control bar. -->
+        <Border x:Name="SidePanel"
+                Grid.Row="1"
+                Width="360"
+                HorizontalAlignment="Right"
                 Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
                 Padding="14,12">
-            <Grid ColumnSpacing="14" VerticalAlignment="Stretch">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
+            <Grid RowSpacing="14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-                <Border Grid.Column="0"
-                        VerticalAlignment="Stretch"
-                        MinHeight="96"
+                <TextBlock x:Name="VideoTitle"
+                           AutomationProperties.AutomationId="VideoTitle"
+                           Text="No clip selected"
+                           ToolTipService.ToolTip="{x:Bind VideoTitle.Text, Mode=OneWay}"
+                           Style="{ThemeResource BodyStrongTextBlockStyle}"
+                           TextWrapping="Wrap"
+                           TextTrimming="CharacterEllipsis"
+                           MaxLines="2"/>
+
+                <Border Grid.Row="1"
                         Padding="10,10"
                         BorderBrush="{ThemeResource DividerStrokeColorDefault}"
                         BorderThickness="1"
                         CornerRadius="6"
                         Background="{ThemeResource LayerFillColorAltBrush}">
-                    <Grid ColumnSpacing="12" VerticalAlignment="Stretch">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
+                    <Grid RowSpacing="12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
                         <Grid x:Name="VolumeControlGrid"
-                              Grid.Column="0"
-                              HorizontalAlignment="Stretch"
-                              VerticalAlignment="Stretch"
+                              Grid.Row="0"
                               ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="72"/>
@@ -306,16 +304,14 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                         </Grid>
-                        <Border Grid.Column="1"
-                                Width="1"
-                                Margin="0,4"
-                                VerticalAlignment="Stretch"
+                        <Border Grid.Row="1"
+                                Height="1"
                                 Background="{ThemeResource DividerStrokeColorDefault}"/>
-                        <Grid Grid.Column="2"
-                              RowSpacing="8"
-                              HorizontalAlignment="Stretch"
-                              VerticalAlignment="Stretch">
+                        <Grid x:Name="MixerToolsGrid"
+                              Grid.Row="2"
+                              RowSpacing="8">
                             <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
@@ -363,112 +359,109 @@
                                     </StackPanel>
                                 </Button>
                             </Grid>
-                            <Grid x:Name="RatingPlaylistRow" Grid.Row="1" ColumnSpacing="10" VerticalAlignment="Center">
+                            <Grid x:Name="RatingControlsGrid" Grid.Row="1" ColumnSpacing="8" VerticalAlignment="Center">
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <Grid x:Name="RatingControlsGrid" Grid.Column="0" ColumnSpacing="8" VerticalAlignment="Center">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <FontIcon Grid.Column="0" Glyph="&#xE8E0;" FontSize="12" VerticalAlignment="Center"/>
-                                    <Slider Grid.Column="1"
-                                            x:Name="RatingSlider"
-                                            Margin="4,0"
-                                            HorizontalAlignment="Stretch"
-                                            AutomationProperties.AutomationId="RatingSlider"
-                                            AutomationProperties.Name="Rating"
-                                            local:SliderWheelBehavior.StepSetting="Rating"
-                                            TickFrequency="10"
-                                            TickPlacement="None"
-                                            SnapsTo="StepValues"
-                                            VerticalAlignment="Center"
-                                            Minimum="0"
-                                            Maximum="100"/>
-                                    <FontIcon Grid.Column="2" Glyph="&#xE8E1;" FontSize="12" VerticalAlignment="Center"/>
-                                </Grid>
-                                <StackPanel x:Name="PlaylistControlsStack"
-                                            Grid.Column="1"
-                                            Orientation="Horizontal"
-                                            Spacing="6"
-                                            Margin="10,0,0,0"
-                                            VerticalAlignment="Center">
-                                    <Border Width="1"
-                                            Height="24"
-                                            Background="{ThemeResource DividerStrokeColorDefault}"
-                                            VerticalAlignment="Center"
-                                            Margin="0,0,4,0"/>
-                                    <NumberBox x:Name="PlaylistFilterTimeValue"
-                                               AutomationProperties.AutomationId="PlaylistFilterTimeValue"
-                                               CornerRadius="4,0,0,4"
-                                               Visibility="Collapsed"
-                                               Value="30"
-                                               SpinButtonPlacementMode="Compact"
-                                               SmallChange="1"
-                                               LargeChange="10"
-                                               FontSize="12"/>
-                                    <ComboBox x:Name="PlaylistFilterTimeUnit"
-                                              SelectedIndex="0"
-                                              CornerRadius="0,4,4,0"
-                                              Visibility="Collapsed"
-                                              FontSize="12"
-                                              MinWidth="68">
-                                        <x:String>Days</x:String>
-                                        <x:String>Weeks</x:String>
-                                        <x:String>Months</x:String>
-                                        <x:String>Years</x:String>
-                                    </ComboBox>
-                                    <DropDownButton x:Name="PlaylistFilterDropdown"
-                                                      AutomationProperties.AutomationId="PlaylistFilterDropdown"
-                                                      ToolTipService.ToolTip="Playlist sort mode"
-                                                      CornerRadius="4,0,0,4"
-                                                      Padding="8,6">
-                                        <DropDownButton.Content>
-                                            <FontIcon x:Name="PlaylistFilterSelectionIcon" Glyph="&#xE81C;" FontSize="13"/>
-                                        </DropDownButton.Content>
-                                        <DropDownButton.Flyout>
-                                            <MenuFlyout Placement="Top"
-                                                        MenuFlyoutPresenterStyle="{StaticResource CompactMenuFlyoutPresenterStyle}">
-                                                <RadioMenuFlyoutItem x:Name="PlaylistFilterChrono"
-                                                                     AutomationProperties.AutomationId="PlaylistFilterChrono"
-                                                                     Style="{StaticResource CompactSelectionFlyoutRadioItemStyle}"
-                                                                     Text="Chrono"
-                                                                     GroupName="PlaylistFilter"
-                                                                     Tag="chrono"
-                                                                     IsChecked="True" />
-                                                <RadioMenuFlyoutItem x:Name="PlaylistFilterRating"
-                                                                     AutomationProperties.AutomationId="PlaylistFilterRating"
-                                                                     Style="{StaticResource CompactSelectionFlyoutRadioItemStyle}"
-                                                                     Text="Rating"
-                                                                     GroupName="PlaylistFilter"
-                                                                     Tag="rating" />
-                                            </MenuFlyout>
-                                        </DropDownButton.Flyout>
-                                    </DropDownButton>
-                                    <ToggleButton x:Name="PlaylistSubfolderToggle"
-                                                  ToolTipService.ToolTip="Current subfolder only"
-                                                  CornerRadius="0,4,4,0"
-                                                  Padding="8,6">
-                                        <FontIcon Glyph="&#xE8F7;" FontSize="13"/>
-                                    </ToggleButton>
-                                </StackPanel>
+                                <FontIcon Grid.Column="0" Glyph="&#xE8E0;" FontSize="12" VerticalAlignment="Center"/>
+                                <Slider Grid.Column="1"
+                                        x:Name="RatingSlider"
+                                        Margin="4,0"
+                                        HorizontalAlignment="Stretch"
+                                        AutomationProperties.AutomationId="RatingSlider"
+                                        AutomationProperties.Name="Rating"
+                                        local:SliderWheelBehavior.StepSetting="Rating"
+                                        TickFrequency="10"
+                                        TickPlacement="None"
+                                        SnapsTo="StepValues"
+                                        VerticalAlignment="Center"
+                                        Minimum="0"
+                                        Maximum="100"/>
+                                <FontIcon Grid.Column="2" Glyph="&#xE8E1;" FontSize="12" VerticalAlignment="Center"/>
                             </Grid>
+                            <StackPanel x:Name="PlaylistControlsStack"
+                                        Grid.Row="2"
+                                        Orientation="Horizontal"
+                                        Spacing="6"
+                                        VerticalAlignment="Center">
+                                <Border x:Name="PlaylistDivider"
+                                        Visibility="Collapsed"
+                                        Width="1"
+                                        Height="24"
+                                        Background="{ThemeResource DividerStrokeColorDefault}"
+                                        VerticalAlignment="Center"
+                                        Margin="0,0,4,0"/>
+                                <NumberBox x:Name="PlaylistFilterTimeValue"
+                                           AutomationProperties.AutomationId="PlaylistFilterTimeValue"
+                                           CornerRadius="4,0,0,4"
+                                           Visibility="Collapsed"
+                                           Value="30"
+                                           SpinButtonPlacementMode="Compact"
+                                           SmallChange="1"
+                                           LargeChange="10"
+                                           FontSize="12"/>
+                                <ComboBox x:Name="PlaylistFilterTimeUnit"
+                                          SelectedIndex="0"
+                                          CornerRadius="0,4,4,0"
+                                          Visibility="Collapsed"
+                                          FontSize="12"
+                                          MinWidth="68">
+                                    <x:String>Days</x:String>
+                                    <x:String>Weeks</x:String>
+                                    <x:String>Months</x:String>
+                                    <x:String>Years</x:String>
+                                </ComboBox>
+                                <DropDownButton x:Name="PlaylistFilterDropdown"
+                                                  AutomationProperties.AutomationId="PlaylistFilterDropdown"
+                                                  ToolTipService.ToolTip="Playlist sort mode"
+                                                  CornerRadius="4,0,0,4"
+                                                  Padding="8,6">
+                                    <DropDownButton.Content>
+                                        <FontIcon x:Name="PlaylistFilterSelectionIcon" Glyph="&#xE81C;" FontSize="13"/>
+                                    </DropDownButton.Content>
+                                    <DropDownButton.Flyout>
+                                        <MenuFlyout Placement="Top"
+                                                    MenuFlyoutPresenterStyle="{StaticResource CompactMenuFlyoutPresenterStyle}">
+                                            <RadioMenuFlyoutItem x:Name="PlaylistFilterChrono"
+                                                                 AutomationProperties.AutomationId="PlaylistFilterChrono"
+                                                                 Style="{StaticResource CompactSelectionFlyoutRadioItemStyle}"
+                                                                 Text="Chrono"
+                                                                 GroupName="PlaylistFilter"
+                                                                 Tag="chrono"
+                                                                 IsChecked="True" />
+                                            <RadioMenuFlyoutItem x:Name="PlaylistFilterRating"
+                                                                 AutomationProperties.AutomationId="PlaylistFilterRating"
+                                                                 Style="{StaticResource CompactSelectionFlyoutRadioItemStyle}"
+                                                                 Text="Rating"
+                                                                 GroupName="PlaylistFilter"
+                                                                 Tag="rating" />
+                                        </MenuFlyout>
+                                    </DropDownButton.Flyout>
+                                </DropDownButton>
+                                <ToggleButton x:Name="PlaylistSubfolderToggle"
+                                              ToolTipService.ToolTip="Current subfolder only"
+                                              CornerRadius="0,4,4,0"
+                                              Padding="8,6">
+                                    <FontIcon Glyph="&#xE8F7;" FontSize="13"/>
+                                </ToggleButton>
+                            </StackPanel>
                         </Grid>
                     </Grid>
                 </Border>
 
-                <Border Grid.Column="1"
-                        VerticalAlignment="Stretch"
+                <Border Grid.Row="2"
+                        VerticalAlignment="Top"
                         Padding="0"
                         BorderBrush="{ThemeResource DividerStrokeColorDefault}"
                         BorderThickness="1"
                         CornerRadius="6"
                         Background="{ThemeResource LayerFillColorAltBrush}">
-                    <Grid VerticalAlignment="Stretch">
-                        <Grid x:Name="KeybindListGrid" VerticalAlignment="Stretch"/>
+                    <Grid>
+                        <ScrollViewer>
+                            <Grid x:Name="KeybindListGrid"/>
+                        </ScrollViewer>
                         <TextBox x:Name="KeybindRecordingCapture"
                                  Width="1"
                                  Height="1"

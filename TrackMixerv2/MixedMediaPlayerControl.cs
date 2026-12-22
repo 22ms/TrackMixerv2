@@ -22,6 +22,7 @@ namespace TrackMixerv2
         private const string PlayGlyph = "\uF5B0";
         private const string PauseGlyph = "\uF8AE";
 
+        public Border ControlBar;
         public Slider ProgressSlider;
         public AppBarButton PlayPauseButton, PlayPauseButtonOnLeft;
         public TextBlock TimeElapsed, TimeRemaining;
@@ -33,6 +34,10 @@ namespace TrackMixerv2
         public StackPanel FullscreenMixerToolsTrailingHost;
         public AppBarButton SpeedSelectButton;
         public AppBarButton FullScreenButton;
+        public AppBarButton SidePanelButton;
+        public AppBarButton PinControlBarButton;
+        public FontIcon PinControlBarSymbol;
+        private Grid _transportCommandsRoot;
         public FontIcon FullScreenSymbol;
         public RadioMenuFlyoutItem AutoplayForwardOption, AutoplayBackwardOption, AutoplayOffOption;
         public FontIcon AutoplaySmallIcon;
@@ -55,6 +60,7 @@ namespace TrackMixerv2
         {
             base.OnApplyTemplate();
 
+            ControlBar = GetTemplateChild("ControlPanel_ControlPanelVisibilityStates_Border") as Border;
             ProgressSlider = GetTemplateChild("TransportProgressSlider") as Slider;
             PlayPauseButton = GetTemplateChild("TransportPlayPauseButton") as AppBarButton;
             PlayPauseButtonOnLeft = GetTemplateChild("TransportPlayPauseButtonOnLeft") as AppBarButton;
@@ -73,6 +79,15 @@ namespace TrackMixerv2
             PlaybackRateSlider = GetTemplateChild("PlaybackRateSlider") as Slider;
             _playbackRateTickLabelsCanvas = GetTemplateChild("PlaybackRateTickLabelsCanvas") as Canvas;
             FullScreenButton = GetTemplateChild("FullScreenButton") as AppBarButton;
+            SidePanelButton = GetTemplateChild("SidePanelButton") as AppBarButton;
+            PinControlBarButton = GetTemplateChild("PinControlBarButton") as AppBarButton;
+            PinControlBarSymbol = GetTemplateChild("PinControlBarSymbol") as FontIcon;
+            _transportCommandsRoot = GetTemplateChild("TransportCommandsRoot") as Grid;
+            if (_transportCommandsRoot != null && FullscreenMixerToolsHost != null)
+            {
+                _transportCommandsRoot.SizeChanged += (_, __) => HideMixerToolsIfTooWide();
+                FullscreenMixerToolsHost.SizeChanged += (_, __) => HideMixerToolsIfTooWide();
+            }
             FullScreenSymbol = GetTemplateChild("FullScreenSymbol") as FontIcon;
             AutoplayForwardOption = GetTemplateChild("AutoplayForwardOption") as RadioMenuFlyoutItem;
             AutoplayBackwardOption = GetTemplateChild("AutoplayBackwardOption") as RadioMenuFlyoutItem;
@@ -84,6 +99,15 @@ namespace TrackMixerv2
                 _playbackRateTickLabelsCanvas.SizeChanged += (_, __) => LayoutPlaybackRateTickLabels();
 
             EnsureCustomPlaybackRateFlyout();
+        }
+
+        /// <summary>The tools share a row with the centered previous/play/next buttons and must not cover them.</summary>
+        private void HideMixerToolsIfTooWide()
+        {
+            double centerButtonsHalf = PlayPauseButton.ActualWidth * 1.5;
+            bool fits = FullscreenMixerToolsHost.ActualWidth <= _transportCommandsRoot.ActualWidth / 2 - centerButtonsHalf;
+            FullscreenMixerToolsHost.Opacity = fits ? 1 : 0;
+            FullscreenMixerToolsHost.IsHitTestVisible = fits;
         }
 
         public void SetPlaying(bool playing)

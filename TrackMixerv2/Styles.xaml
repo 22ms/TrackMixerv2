@@ -153,6 +153,9 @@
                     <Grid x:Name="RootGrid"
                           Background="Transparent">
                         <Grid.Resources>
+                            <SolidColorBrush x:Key="ControlBarOverlayBrush"
+                                             Color="{ThemeResource SolidBackgroundFillColorBase}"
+                                             Opacity="0.6" />
                             <!-- New AppBar button style 40x40 pixels in size -->
                             <Style x:Key="AppBarButtonStyle"
                                    TargetType="AppBarButton"
@@ -215,6 +218,15 @@
                                    BasedOn="{StaticResource DefaultAppBarButtonStyle}" />
                         </Grid.Resources>
                         <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="PlacementStates">
+                                <VisualState x:Name="Docked" />
+                                <VisualState x:Name="Overlay">
+                                    <VisualState.Setters>
+                                        <Setter Target="ControlPanel_ControlPanelVisibilityStates_Border.Background"
+                                                Value="{StaticResource ControlBarOverlayBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
                             <!-- ControlPanel Visibility states -->
                             <VisualStateGroup x:Name="ControlPanelVisibilityStates">
                                 <VisualState x:Name="ControlPanelFadeIn">
@@ -525,25 +537,6 @@
                                                     Orientation="Horizontal"
                                                     HorizontalAlignment="Right"
                                                     VerticalAlignment="Center">
-                                            <AppBarButton x:Name="TrackVolumeButton"
-                                                          AutomationProperties.AutomationId="TrackVolumeButton"
-                                                          Style="{StaticResource AppBarButtonStyle}"
-                                                          ToolTipService.ToolTip="Track volumes">
-                                                <AppBarButton.Resources>
-                                                    <Thickness x:Key="AppBarButtonInnerBorderMargin">5</Thickness>
-                                                    <Thickness x:Key="AppBarButtonContentViewboxCollapsedMargin">0,12</Thickness>
-                                                </AppBarButton.Resources>
-                                                <AppBarButton.Flyout>
-                                                    <Flyout FlyoutPresenterStyle="{StaticResource FlyoutStyle}"
-                                                            Placement="Top">
-                                                        <StackPanel x:Name="TrackVolumeFlyoutContent"
-                                                                    MinWidth="300"
-                                                                    Padding="12,10"
-                                                                    Spacing="6" />
-                                                    </Flyout>
-                                                </AppBarButton.Flyout>
-                                                <SymbolIcon Symbol="Volume" />
-                                            </AppBarButton>
                                             <AppBarButton x:Name="PreviousTrackButton"
                                                           Style="{StaticResource AppBarButtonStyle}"
                                                           MediaTransportControlsHelper.DropoutOrder="3">
@@ -593,6 +586,29 @@
                                                     <AppBarButton.Icon>
                                                         <FontIcon Glyph="&#xF8AD;" />
                                                     </AppBarButton.Icon>
+                                                </AppBarButton>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1"
+                                                        Orientation="Horizontal"
+                                                        VerticalAlignment="Center">
+                                                <AppBarButton x:Name="TrackVolumeButton"
+                                                              AutomationProperties.AutomationId="TrackVolumeButton"
+                                                              Style="{StaticResource AppBarButtonStyle}"
+                                                              ToolTipService.ToolTip="Track volumes">
+                                                    <AppBarButton.Resources>
+                                                        <Thickness x:Key="AppBarButtonInnerBorderMargin">5</Thickness>
+                                                        <Thickness x:Key="AppBarButtonContentViewboxCollapsedMargin">0,12</Thickness>
+                                                    </AppBarButton.Resources>
+                                                    <AppBarButton.Flyout>
+                                                        <Flyout FlyoutPresenterStyle="{StaticResource FlyoutStyle}"
+                                                                Placement="Top">
+                                                            <StackPanel x:Name="TrackVolumeFlyoutContent"
+                                                                        MinWidth="300"
+                                                                        Padding="12,10"
+                                                                        Spacing="6" />
+                                                        </Flyout>
+                                                    </AppBarButton.Flyout>
+                                                    <SymbolIcon Symbol="Volume" />
                                                 </AppBarButton>
                                                 <AppBarButton x:Name="AutoplayButton"
                                                               AutomationProperties.AutomationId="AutoplayButton"
@@ -680,23 +696,46 @@
                                                         </Flyout>
                                                     </AppBarButton.Flyout>
                                                 </AppBarButton>
+                                                <AppBarButton x:Name="SidePanelButton"
+                                                              Style="{StaticResource AppBarButtonStyle}"
+                                                              AutomationProperties.AutomationId="SidePanelButton"
+                                                              ToolTipService.ToolTip="Hide panel">
+                                                    <AppBarButton.Resources>
+                                                        <Thickness x:Key="AppBarButtonInnerBorderMargin">5</Thickness>
+                                                        <Thickness x:Key="AppBarButtonContentViewboxCollapsedMargin">0,12</Thickness>
+                                                    </AppBarButton.Resources>
+                                                    <AppBarButton.Icon>
+                                                        <FontIcon Glyph="&#xE90D;" />
+                                                    </AppBarButton.Icon>
+                                                </AppBarButton>
+                                                <AppBarButton x:Name="PinControlBarButton"
+                                                              Style="{StaticResource AppBarButtonStyle}"
+                                                              AutomationProperties.AutomationId="PinControlBarButton"
+                                                              ToolTipService.ToolTip="Hide controls when idle">
+                                                    <AppBarButton.Resources>
+                                                        <Thickness x:Key="AppBarButtonInnerBorderMargin">5</Thickness>
+                                                        <Thickness x:Key="AppBarButtonContentViewboxCollapsedMargin">0,12</Thickness>
+                                                    </AppBarButton.Resources>
+                                                    <AppBarButton.Icon>
+                                                        <FontIcon x:Name="PinControlBarSymbol"
+                                                                  Glyph="&#xE77A;" />
+                                                    </AppBarButton.Icon>
+                                                </AppBarButton>
+                                                <AppBarButton x:Name="FullScreenButton"
+                                                              Style="{StaticResource AppBarButtonStyle}"
+                                                              MediaTransportControlsHelper.DropoutOrder="9"
+                                                              AutomationProperties.AutomationId="FullScreenButton"
+                                                              ToolTipService.ToolTip="Fullscreen">
+                                                    <AppBarButton.Resources>
+                                                        <Thickness x:Key="AppBarButtonInnerBorderMargin">5</Thickness>
+                                                        <Thickness x:Key="AppBarButtonContentViewboxCollapsedMargin">0,12</Thickness>
+                                                    </AppBarButton.Resources>
+                                                    <AppBarButton.Icon>
+                                                        <FontIcon x:Name="FullScreenSymbol"
+                                                                  Glyph="&#xE740;" />
+                                                    </AppBarButton.Icon>
+                                                </AppBarButton>
                                             </StackPanel>
-                                            <AppBarButton x:Name="FullScreenButton"
-                                                          Grid.Column="1"
-                                                          Style="{StaticResource AppBarButtonStyle}"
-                                                          MediaTransportControlsHelper.DropoutOrder="9"
-                                                          AutomationProperties.AutomationId="FullScreenButton"
-                                                          ToolTipService.ToolTip="Fullscreen"
-                                                          HorizontalAlignment="Right">
-                                                <AppBarButton.Resources>
-                                                    <Thickness x:Key="AppBarButtonInnerBorderMargin">5</Thickness>
-                                                    <Thickness x:Key="AppBarButtonContentViewboxCollapsedMargin">0,12</Thickness>
-                                                </AppBarButton.Resources>
-                                                <AppBarButton.Icon>
-                                                    <FontIcon x:Name="FullScreenSymbol"
-                                                              Glyph="&#xE740;" />
-                                                </AppBarButton.Icon>
-                                            </AppBarButton>
                                         </Grid>
                                     </Grid>
                                     <StackPanel x:Name="FullscreenMixerToolsHost"

@@ -181,8 +181,8 @@ namespace TrackMixerv2
             PlayerFullScreenOverlay.Visibility = Visibility.Visible;
             TabView.Visibility = Visibility.Collapsed;
             _fullScreenMixerPage = FindMixerPageForPlayer(player);
-            player.SetFullScreenButtonState(true);
-            _fullScreenMixerPage?.SetFullscreenTransportToolsVisible(true);
+            player.SetFullScreen(true);
+            _fullScreenMixerPage?.SetFullScreen(true);
             AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
             IsPlayerFullScreen = true;
             UpdateEmptyStateVisibility();
@@ -199,8 +199,8 @@ namespace TrackMixerv2
 
             PlayerFullScreenOverlay.Visibility = Visibility.Collapsed;
             TabView.Visibility = Visibility.Visible;
-            _fullScreenMixerPage?.SetFullscreenTransportToolsVisible(false);
-            _fullScreenPlayer.SetFullScreenButtonState(false);
+            _fullScreenMixerPage?.SetFullScreen(false);
+            _fullScreenPlayer.SetFullScreen(false);
             AppWindow.SetPresenter(AppWindowPresenterKind.Default);
             IsPlayerFullScreen = false;
             _fullScreenPlayer = null;
