@@ -253,6 +253,7 @@ namespace TrackMixerv2
                 owned = true;
 
                 MainMediaPlayer.SetMediaPlayer(mainPlayer);
+                VisualStateManager.GoToState(customMixedMediaPlayerControl, "Normal", false);
                 mainPlayer.MediaEnded += (_, _) => dispatcherQueue.TryEnqueue(() =>
                 {
                     if (generation == _openGeneration)
@@ -379,6 +380,7 @@ namespace TrackMixerv2
                 try
                 {
                     MainMediaPlayer.SetMediaPlayer(null);
+                    VisualStateManager.GoToState(customMixedMediaPlayerControl, "Normal", false);
                 }
                 catch (Exception ex) when (ex is COMException or ArgumentException)
                 {
