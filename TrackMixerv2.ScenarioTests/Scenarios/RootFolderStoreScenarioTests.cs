@@ -7,20 +7,22 @@ public sealed class RootFolderStoreScenarioTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "TrackMixerScenarioTests", Guid.NewGuid().ToString("N"));
     private readonly string? _previousProcessValue = Environment.GetEnvironmentVariable(AppPaths.RootFoldersEnvVar);
+    private readonly string? _previousSettingsPath = Environment.GetEnvironmentVariable(LocalSettingsStore.JsonPathEnvVar);
 
     public RootFolderStoreScenarioTests()
     {
         AppState.Reset();
-        AppState.ROOT_FOLDERS = new List<string>();
-        RootFolderStore.PersistTarget = EnvironmentVariableTarget.Process;
         Directory.CreateDirectory(_root);
+        Environment.SetEnvironmentVariable(LocalSettingsStore.JsonPathEnvVar, Path.Combine(_root, "local_settings.json"));
+        LocalSettingsStore.ResetCache();
+        AppState.ROOT_FOLDERS = new List<string>();
     }
 
     public void Dispose()
     {
-        RootFolderStore.FlushAsync().Wait();
-        RootFolderStore.PersistTarget = EnvironmentVariableTarget.User;
         Environment.SetEnvironmentVariable(AppPaths.RootFoldersEnvVar, _previousProcessValue);
+        Environment.SetEnvironmentVariable(LocalSettingsStore.JsonPathEnvVar, _previousSettingsPath);
+        LocalSettingsStore.ResetCache();
         AppState.Reset();
         Directory.Delete(_root, recursive: true);
     }
@@ -51,7 +53,7 @@ public sealed class RootFolderStoreScenarioTests : IDisposable
     }
 
     [Fact]
-    public async Task Rapid_changes_persist_in_order_so_the_last_one_wins()
+    public void Changes_persist_to_local_settings_json()
     {
         string first = Folder("A");
         string second = Folder("B");
@@ -59,13 +61,15 @@ public sealed class RootFolderStoreScenarioTests : IDisposable
         RootFolderStore.Add(first);
         RootFolderStore.Remove(first);
         RootFolderStore.Add(second);
-        await RootFolderStore.FlushAsync();
 
-        Assert.Equal(Path.GetFullPath(second), Environment.GetEnvironmentVariable(AppPaths.RootFoldersEnvVar));
+        AppState.ROOT_FOLDERS = null;
+        LocalSettingsStore.ResetCache();
+        Assert.Equal(Path.GetFullPath(second), Assert.Single(RootFolderStore.Folders));
 
         RootFolderStore.Remove(second);
-        await RootFolderStore.FlushAsync();
-        Assert.Null(Environment.GetEnvironmentVariable(AppPaths.RootFoldersEnvVar));
+        AppState.ROOT_FOLDERS = null;
+        LocalSettingsStore.ResetCache();
+        Assert.Empty(RootFolderStore.Folders);
     }
 
     [Fact]
@@ -80,13 +84,18 @@ public sealed class RootFolderStoreScenarioTests : IDisposable
     }
 
     [Fact]
-    public void EnsureLoaded_reads_semicolon_separated_folders()
+    public void EnsureLoaded_imports_legacy_env_var_once_into_local_settings()
     {
         Environment.SetEnvironmentVariable(AppPaths.RootFoldersEnvVar, @"D:\Clips; E:\Replays ;");
         AppState.ROOT_FOLDERS = null;
 
         RootFolderStore.EnsureLoaded();
 
+        Assert.Equal(new[] { @"D:\Clips", @"E:\Replays" }, RootFolderStore.Folders);
+
+        Environment.SetEnvironmentVariable(AppPaths.RootFoldersEnvVar, null);
+        AppState.ROOT_FOLDERS = null;
+        LocalSettingsStore.ResetCache();
         Assert.Equal(new[] { @"D:\Clips", @"E:\Replays" }, RootFolderStore.Folders);
     }
 

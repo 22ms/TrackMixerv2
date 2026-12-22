@@ -1053,12 +1053,14 @@ namespace TrackMixerv2
                 path = this.path;
 
             suppressRatingSave = true;
-            if (AppState.TRACK_METADATA.TryGetValue(path, out TrackMetadata? metadata))
+            if (TrackMetadataStore.TryGetOrRelink(AppState.TRACK_METADATA, path, out TrackMetadata? metadata, out bool relinked) && metadata != null)
             {
                 // A copy: the slider handlers edit this list, which must not touch the saved
                 // entry (or another clip's) until SaveMetadata stores it.
                 CachedSliderValues = new List<double>(metadata.Sliders);
                 RatingSlider.Value = metadata.Rating;
+                if (relinked)
+                    _ = PersistMetadataAsync();
             }
             else
             {
@@ -1066,6 +1068,18 @@ namespace TrackMixerv2
                 RatingSlider.Value = 0;
             }
             suppressRatingSave = false;
+        }
+
+        private async Task PersistMetadataAsync()
+        {
+            try
+            {
+                await TrackMetadataStore.PersistAsync(AppState.TRACK_METADATA, AppState.TrackMetadataJson);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Trace.WriteLine($"Saving track metadata failed: {ex.Message}");
+            }
         }
 
         private async Task SaveMetadata(string path = null, double rating = -1)
@@ -1485,7 +1499,7 @@ namespace TrackMixerv2
         {
             RootFolderStore.EnsureLoaded();
             RootFolderEnvVarInfoText.Text =
-                $"Stored in the user environment variable {AppPaths.RootFoldersEnvVar} (semicolon-separated paths).";
+                "Stored in local_settings.json (existing TRACKMIXER_ROOT_FOLDERS entries are imported automatically).";
             var folders = RootFolderStore.Folders.ToList();
             RootFolderList.ItemsSource = folders;
             bool hasFolders = folders.Count > 0;

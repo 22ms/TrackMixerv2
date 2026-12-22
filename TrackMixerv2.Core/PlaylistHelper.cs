@@ -87,10 +87,10 @@ public class PlaylistHelper
     public static string? IsInRatings(PlaylistConfig playlistConfig, string? currentFile)
     {
         if (currentFile == null || playlistConfig == null) return null;
-        string? rootFolder = ResolveRootFolder(playlistConfig, currentFile);
-        if (rootFolder == null) return null;
+        IReadOnlyList<string> scope = ResolveScopeFolders(playlistConfig, currentFile);
+        if (scope.Count == 0) return null;
 
-        PlaylistIndex playlist = PlaylistIndexCache.GetRating(rootFolder, playlistConfig.TimeSpan);
+        PlaylistIndex playlist = PlaylistIndexCache.GetRating(scope, playlistConfig.TimeSpan);
         if (playlist.OrderedPaths.Count <= 0) return null;
 
         bool ratingAboveZero = AppState.TRACK_METADATA.TryGetValue(currentFile, out TrackMetadata? metadata)
@@ -115,17 +115,17 @@ public class PlaylistHelper
 
         if (currentFile == null || playlistConfig == null) return null;
 
-        string? rootFolder = ResolveRootFolder(playlistConfig, currentFile);
-        if (rootFolder == null) return null;
+        IReadOnlyList<string> scope = ResolveScopeFolders(playlistConfig, currentFile);
+        if (scope.Count == 0) return null;
 
         PlaylistIndex playlist;
         switch (playlistConfig.PlaylistMode)
         {
             case PlaylistMode.Chrono:
-                playlist = PlaylistIndexCache.GetChronoOrRebuild(rootFolder, currentFile);
+                playlist = PlaylistIndexCache.GetChronoOrRebuild(scope, currentFile);
                 break;
             case PlaylistMode.Rating:
-                playlist = PlaylistIndexCache.GetRating(rootFolder, playlistConfig.TimeSpan);
+                playlist = PlaylistIndexCache.GetRating(scope, playlistConfig.TimeSpan);
                 break;
             default:
                 return null;
@@ -138,8 +138,8 @@ public class PlaylistHelper
             direction == Direction.Next &&
             (currentIndex == -1 || currentIndex == playlist.OrderedPaths.Count - 1))
         {
-            PlaylistIndexCache.InvalidateChrono(rootFolder);
-            playlist = PlaylistIndexCache.GetChrono(rootFolder);
+            PlaylistIndexCache.InvalidateChrono(scope);
+            playlist = PlaylistIndexCache.GetChrono(scope);
             if (!playlist.TryGetIndex(currentFile, out currentIndex))
                 currentIndex = -1;
         }
@@ -170,10 +170,16 @@ public class PlaylistHelper
         };
     }
 
-    private static string? ResolveRootFolder(PlaylistConfig playlistConfig, string currentFile) =>
-        playlistConfig.SubfolderOnly
-            ? Path.GetDirectoryName(currentFile)
-            : AppState.RootFoldersContainFile(currentFile);
+    private static IReadOnlyList<string> ResolveScopeFolders(PlaylistConfig playlistConfig, string currentFile)
+    {
+        if (playlistConfig.SubfolderOnly)
+        {
+            string? dir = Path.GetDirectoryName(currentFile);
+            return string.IsNullOrWhiteSpace(dir) ? [] : [dir];
+        }
+
+        return AppState.ROOT_FOLDERS ?? (IReadOnlyList<string>)[];
+    }
 
     public static void PrewarmPlaylistIndex(PlaylistConfig? playlistConfig, string? currentFile)
     {
@@ -185,17 +191,17 @@ public class PlaylistHelper
 
     static void WarmPlaylistIndex(PlaylistConfig playlistConfig, string currentFile)
     {
-        string? rootFolder = ResolveRootFolder(playlistConfig, currentFile);
-        if (rootFolder == null)
+        IReadOnlyList<string> scope = ResolveScopeFolders(playlistConfig, currentFile);
+        if (scope.Count == 0)
             return;
 
         switch (playlistConfig.PlaylistMode)
         {
             case PlaylistMode.Chrono:
-                PlaylistIndexCache.GetChronoOrRebuild(rootFolder, currentFile);
+                PlaylistIndexCache.GetChronoOrRebuild(scope, currentFile);
                 break;
             case PlaylistMode.Rating:
-                PlaylistIndexCache.GetRating(rootFolder, playlistConfig.TimeSpan);
+                PlaylistIndexCache.GetRating(scope, playlistConfig.TimeSpan);
                 break;
         }
     }

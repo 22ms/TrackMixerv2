@@ -37,6 +37,132 @@ public static class TrackMetadataStore
         FileTimeCache.Remove(path);
     }
 
+    public static bool TryGetOrRelink(
+        Dictionary<string, TrackMetadata> metadata,
+        string path,
+        out TrackMetadata? entry,
+        out bool relinked)
+    {
+        relinked = false;
+        lock (AppState.TrackMetadataLock)
+        {
+            if (metadata.TryGetValue(path, out entry))
+                return true;
+        }
+
+        string stem = Path.GetFileNameWithoutExtension(path);
+        if (string.IsNullOrWhiteSpace(stem))
+        {
+            entry = null;
+            return false;
+        }
+
+        List<(string key, TrackMetadata value)> candidates;
+        lock (AppState.TrackMetadataLock)
+        {
+            candidates = metadata
+                .Where(pair => string.Equals(Path.GetFileNameWithoutExtension(pair.Key), stem, StringComparison.OrdinalIgnoreCase))
+                .Select(pair => (pair.Key, pair.Value))
+                .ToList();
+        }
+
+        if (candidates.Count == 0)
+        {
+            entry = null;
+            return false;
+        }
+
+        var stale = candidates.Where(c => !File.Exists(c.key)).ToList();
+        if (stale.Count != 1)
+        {
+            entry = null;
+            return false;
+        }
+
+        (string staleKey, TrackMetadata staleValue) = stale[0];
+        lock (AppState.TrackMetadataLock)
+        {
+            if (metadata.TryGetValue(path, out entry))
+                return true;
+
+            if (!metadata.Remove(staleKey))
+            {
+                entry = null;
+                return false;
+            }
+
+            metadata[path] = staleValue;
+            entry = staleValue;
+        }
+
+        relinked = true;
+        PlaylistIndexCache.InvalidateRating();
+        FileTimeCache.Remove(staleKey);
+        return true;
+    }
+
+    public static bool RelinkStaleEntries(
+        Dictionary<string, TrackMetadata> metadata,
+        IReadOnlyList<string> liveVideoPaths)
+    {
+        List<string> staleKeys;
+        lock (AppState.TrackMetadataLock)
+        {
+            staleKeys = metadata
+                .Where(pair => pair.Value.Rating > 0)
+                .Select(pair => pair.Key)
+                .ToList();
+        }
+
+        staleKeys = staleKeys.Where(key => !File.Exists(key)).ToList();
+        if (staleKeys.Count == 0 || liveVideoPaths.Count == 0)
+            return false;
+
+        var liveByStem = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (string livePath in liveVideoPaths)
+        {
+            string stem = Path.GetFileNameWithoutExtension(livePath);
+            if (string.IsNullOrWhiteSpace(stem))
+                continue;
+
+            if (!liveByStem.TryGetValue(stem, out List<string>? list))
+            {
+                list = [];
+                liveByStem[stem] = list;
+            }
+            list.Add(livePath);
+        }
+
+        var staleByStem = staleKeys
+            .GroupBy(key => Path.GetFileNameWithoutExtension(key), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+
+        bool changed = false;
+        lock (AppState.TrackMetadataLock)
+        {
+            foreach (var (stem, keys) in staleByStem)
+            {
+                if (keys.Count != 1)
+                    continue;
+                if (!liveByStem.TryGetValue(stem, out List<string>? targets) || targets.Count != 1)
+                    continue;
+
+                string staleKey = keys[0];
+                string targetPath = targets[0];
+                if (metadata.ContainsKey(targetPath))
+                    continue;
+                if (!metadata.TryGetValue(staleKey, out TrackMetadata? value))
+                    continue;
+
+                metadata.Remove(staleKey);
+                metadata[targetPath] = value;
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
     public static async Task PersistAsync(Dictionary<string, TrackMetadata> metadata, string jsonPath)
     {
         // Snapshot on the caller's thread so nothing can mutate the dictionary mid-serialize.

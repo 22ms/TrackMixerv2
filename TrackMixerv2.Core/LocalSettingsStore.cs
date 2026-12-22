@@ -22,6 +22,7 @@ public static class LocalSettingsStore
         public const string SpeedBoostRate = "SpeedBoostRate";
         public const string SpeedSlowRate = "SpeedSlowRate";
         public const string TransportRatesJson = "TransportRatesJson";
+        public const string RootFoldersJson = "RootFoldersJson";
     }
 
     public const int DefaultSkipSeconds = 5;
@@ -155,6 +156,29 @@ public static class LocalSettingsStore
             PersistLocked();
         }
     }
+
+    public static IReadOnlyList<string> GetRootFolders()
+    {
+        if (!ContainsKey(Keys.RootFoldersJson))
+            return Array.Empty<string>();
+
+        try
+        {
+            string? json = GetString(Keys.RootFoldersJson);
+            if (string.IsNullOrWhiteSpace(json))
+                return Array.Empty<string>();
+
+            var parsed = JsonConvert.DeserializeObject<List<string>>(json);
+            return parsed ?? (IReadOnlyList<string>)Array.Empty<string>();
+        }
+        catch
+        {
+            return Array.Empty<string>();
+        }
+    }
+
+    public static void SetRootFolders(IEnumerable<string> folders) =>
+        Set(Keys.RootFoldersJson, JsonConvert.SerializeObject(folders.ToList()));
 
     public static double GetDouble(string key, double defaultValue = 0)
     {

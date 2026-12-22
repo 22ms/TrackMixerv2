@@ -2,16 +2,6 @@ namespace TrackMixerv2;
 
 public static class RootFolderStore
 {
-    private static readonly object PersistLock = new();
-    private static Task _persistChain = Task.CompletedTask;
-
-    /// <summary>
-    /// Writing the User scope broadcasts WM_SETTINGCHANGE and can block for seconds, so it runs
-    /// in the background, one write after another so the last change always wins. Tests point
-    /// this at Process scope; UI-test runs never persist.
-    /// </summary>
-    public static EnvironmentVariableTarget PersistTarget { get; set; } = EnvironmentVariableTarget.User;
-
     public static IReadOnlyList<string> Folders
     {
         get
@@ -26,7 +16,22 @@ public static class RootFolderStore
         if (AppState.ROOT_FOLDERS != null)
             return;
 
-        AppState.ROOT_FOLDERS = UiTestBootstrap.ResolveRootFoldersFromEnvironment().ToList();
+        if (UiTestBootstrap.IsEnabled || !string.IsNullOrWhiteSpace(UiTestBootstrap.RootFolder))
+        {
+            AppState.ROOT_FOLDERS = NormalizeAll(UiTestBootstrap.ResolveRootFoldersFromEnvironment());
+            return;
+        }
+
+        if (LocalSettingsStore.ContainsKey(LocalSettingsStore.Keys.RootFoldersJson))
+        {
+            AppState.ROOT_FOLDERS = NormalizeAll(LocalSettingsStore.GetRootFolders());
+            return;
+        }
+
+        List<string> imported = NormalizeAll(UiTestBootstrap.ResolveRootFoldersFromEnvironment());
+        AppState.ROOT_FOLDERS = imported;
+        if (imported.Count > 0)
+            LocalSettingsStore.SetRootFolders(imported);
     }
 
     public static bool Add(string folder)
@@ -42,7 +47,7 @@ public static class RootFolderStore
 
         AppState.ROOT_FOLDERS = [.. folders, normalized];
         Persist();
-        PlaylistIndexCache.InvalidateChrono(normalized);
+        PlaylistIndexCache.Clear();
         return true;
     }
 
@@ -60,14 +65,8 @@ public static class RootFolderStore
 
         AppState.ROOT_FOLDERS = folders.Where(existing => !ReferenceEquals(existing, removed)).ToList();
         Persist();
-        PlaylistIndexCache.InvalidateChrono(removed);
+        PlaylistIndexCache.Clear();
         return true;
-    }
-
-    public static Task FlushAsync()
-    {
-        lock (PersistLock)
-            return _persistChain;
     }
 
     private static void Persist()
@@ -75,15 +74,23 @@ public static class RootFolderStore
         if (UiTestBootstrap.IsEnabled)
             return;
 
-        IReadOnlyList<string> folders = AppState.ROOT_FOLDERS!;
-        string? value = folders.Count == 0 ? null : string.Join(';', folders);
-        EnvironmentVariableTarget target = PersistTarget;
-        lock (PersistLock)
+        LocalSettingsStore.SetRootFolders(AppState.ROOT_FOLDERS!);
+    }
+
+    private static List<string> NormalizeAll(IEnumerable<string> folders)
+    {
+        var result = new List<string>();
+        foreach (string folder in folders)
         {
-            _persistChain = _persistChain.ContinueWith(
-                _ => Environment.SetEnvironmentVariable(AppPaths.RootFoldersEnvVar, value, target),
-                TaskScheduler.Default);
+            if (string.IsNullOrWhiteSpace(folder))
+                continue;
+
+            string normalized = Normalize(folder);
+            if (!result.Any(existing => string.Equals(existing, normalized, StringComparison.OrdinalIgnoreCase)))
+                result.Add(normalized);
         }
+
+        return result;
     }
 
     private static string Normalize(string folder) =>

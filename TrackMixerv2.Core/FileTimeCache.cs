@@ -12,9 +12,20 @@ public static class FileTimeCache
                 return cached;
 
             DateTime creationTime = File.GetCreationTime(path);
-            CreationTimes[path] = creationTime;
-            return creationTime;
+            DateTime writeTime = File.GetLastWriteTime(path);
+            // Copying a clip to another drive resets CreationTime to the copy date while LastWriteTime stays intact.
+            DateTime effective = writeTime < creationTime ? writeTime : creationTime;
+            CreationTimes[path] = effective;
+            return effective;
         }
+    }
+
+    public static DateTime Record(string path, DateTime creationTime, DateTime writeTime)
+    {
+        DateTime effective = writeTime < creationTime ? writeTime : creationTime;
+        lock (CreationTimes)
+            CreationTimes[path] = effective;
+        return effective;
     }
 
     public static void Remove(string path)

@@ -61,6 +61,69 @@ public sealed class RatingPlaylistScenarioTests : IDisposable
         Assert.Null(IsInRatings(_config, clip));
     }
 
+    [Fact]
+    public async Task Rating_and_chrono_playlists_span_all_configured_root_folders()
+    {
+        using var second = new ClipLibrary(nameof(RatingPlaylistScenarioTests) + "_Second");
+        AppState.ROOT_FOLDERS = new List<string> { _library.RootPath, second.RootPath };
+
+        var baseTime = DateTime.Now.AddHours(-2);
+        string firstClip = _library.AddClip("root1-clip.mp4", baseTime);
+        string secondClip = second.AddClip("root2-clip.mp4", baseTime.AddMinutes(10));
+
+        AppState.TRACK_METADATA[firstClip] = new TrackMetadata(5, new List<double> { 100 });
+        AppState.TRACK_METADATA[secondClip] = new TrackMetadata(9, new List<double> { 100 });
+
+        Assert.Equal(firstClip, await GetTrack(_config, secondClip, Direction.Next));
+        Assert.Equal(secondClip, await GetTrack(new PlaylistConfig(PlaylistMode.Chrono, TimeSpan.FromDays(30), false), firstClip, Direction.Next));
+    }
+
+    [Fact]
+    public async Task Zero_rated_entries_are_excluded_from_rating_playlist()
+    {
+        var now = DateTime.Now.AddHours(-1);
+        string rated = _library.AddClip("rated.mp4", now);
+        string zeroRated = _library.AddClip("sliders-only.mp4", now.AddMinutes(1));
+
+        AppState.TRACK_METADATA[rated] = new TrackMetadata(6, new List<double> { 100 });
+        AppState.TRACK_METADATA[zeroRated] = new TrackMetadata(0, new List<double> { 50 });
+
+        Assert.Null(await GetTrack(_config, rated, Direction.Next));
+        Assert.Equal(rated, IsInRatings(_config, zeroRated));
+    }
+
+    [Fact]
+    public void Copied_clip_uses_earlier_last_write_time_for_window_and_order()
+    {
+        string oldClip = _library.AddClip("copied-old.mp4", DateTime.Now.AddHours(-1));
+        File.SetLastWriteTime(oldClip, DateTime.Now.AddDays(-120));
+        FileTimeCache.Remove(oldClip);
+
+        AppState.TRACK_METADATA[oldClip] = new TrackMetadata(8, new List<double> { 100 });
+
+        PlaylistIndex last30Days = PlaylistIndexCache.GetRating(AppState.ROOT_FOLDERS!, TimeSpan.FromDays(30));
+        PlaylistIndex lastYear = PlaylistIndexCache.GetRating(AppState.ROOT_FOLDERS!, TimeSpan.FromDays(365));
+
+        Assert.Empty(last30Days.OrderedPaths);
+        Assert.Equal(oldClip, Assert.Single(lastYear.OrderedPaths));
+    }
+
+    [Fact]
+    public void Moved_or_transcoded_clip_relinks_stale_rating_by_filename_stem()
+    {
+        var now = DateTime.Now.AddHours(-1);
+        string newMkv = _library.AddClip("converted\\Replay 2024-01-01.mkv", now);
+        string oldMissingMp4 = Path.Combine(_library.RootPath, "old", "Replay 2024-01-01.mp4");
+
+        AppState.TRACK_METADATA[oldMissingMp4] = new TrackMetadata(88, new List<double> { 70, 90 });
+
+        Assert.True(TrackMetadataStore.TryGetOrRelink(AppState.TRACK_METADATA, newMkv, out TrackMetadata? relinked, out bool didRelink));
+        Assert.True(didRelink);
+        Assert.Equal(88, relinked!.Rating);
+        Assert.True(AppState.TRACK_METADATA.ContainsKey(newMkv));
+        Assert.False(AppState.TRACK_METADATA.ContainsKey(oldMissingMp4));
+    }
+
     public void Dispose()
     {
         _library.Dispose();
