@@ -67,6 +67,8 @@ namespace TrackMixerv2
         private const int PlaylistRowCount = 5;
         private int _playlistRefresh;
         private List<PlaylistRow> _playlistRows = [];
+        private ExportForm? _exportForm;
+        private Border? _exportFormHost;
         public string path;
         public MixerPage(string path)
         {
@@ -482,6 +484,7 @@ namespace TrackMixerv2
             SidePanel.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
             MixedMediaPlayer.SetSidePanelWidth(collapsed ? 0 : SidePanel.Width);
             SetTransportToolsVisible(_isFullScreen || collapsed);
+            HostExportForm();
         }
 
         private void SetTransportToolsVisible(bool visible)
@@ -718,7 +721,10 @@ namespace TrackMixerv2
                 if (!string.IsNullOrWhiteSpace(targetPath) && File.Exists(targetPath))
                     OpenNewMedia(targetPath);
                 else
+                {
+                    CloseExportForm();
                     RefreshPlaylist();
+                }
             }
             catch (Exception ex)
             {
@@ -916,6 +922,8 @@ namespace TrackMixerv2
             ClearVolumeControls();
             VideoTitle.Text = Helper.GetTitleFromPath(openingPath);
             RefreshPlaylist();
+            if (IsExportFormOpen)
+                _exportForm!.Load(openingPath);
             tabViewItem ??= Parent as TabViewItem;
             if (tabViewItem != null)
                 tabViewItem.Header = VideoTitle.Text;
@@ -925,6 +933,10 @@ namespace TrackMixerv2
         // Runs before playback starts, so every track begins at its saved volume.
         private void MixedMediaPlayer_MediaLoaded(object? sender, MixedMediaPlayer.MediaLoadedEventArgs args)
         {
+            // The length is known from here on.
+            if (IsExportFormOpen)
+                _exportForm!.Validate();
+
             var flyoutContent = MixedMediaPlayer.customMixedMediaPlayerControl?.TrackVolumeFlyoutContent;
 
             for (int i = 0; i < args.TrackNames.Count; i++)
@@ -1343,7 +1355,55 @@ namespace TrackMixerv2
         private async void ExportButton_Click(object sender, RoutedEventArgs e)
         {
             if (MainWindow.Instance != null)
-                await MainWindow.Instance.ExportActiveTabAsync();
+                await MainWindow.Instance.ToggleExportFormAsync();
+        }
+
+        internal bool IsExportFormOpen { get; private set; }
+
+        internal void OpenExportForm()
+        {
+            if (_exportForm == null)
+            {
+                _exportForm = new ExportForm(this);
+                _exportForm.CloseRequested += (_, _) => CloseExportForm();
+            }
+
+            IsExportFormOpen = true;
+            MixedMediaPlayer.HoldAutoplay = true;
+            _exportForm.Load(path);
+            HostExportForm();
+        }
+
+        internal void CloseExportForm()
+        {
+            if (MixedMediaPlayer == null)
+                return;
+
+            IsExportFormOpen = false;
+            MixedMediaPlayer.HoldAutoplay = false;
+            HostExportForm();
+        }
+
+        // In the side panel, or over the video while the panel is hidden.
+        private void HostExportForm()
+        {
+            Border? host = !IsExportFormOpen ? null
+                : _mixerToolsInTransport ? MixedMediaPlayer.ExportFormHost
+                : ExportFormCard;
+            if (host == _exportFormHost)
+                return;
+
+            if (_exportFormHost != null)
+            {
+                _exportFormHost.Child = null;
+                _exportFormHost.Visibility = Visibility.Collapsed;
+            }
+            if (host != null)
+            {
+                host.Child = _exportForm;
+                host.Visibility = Visibility.Visible;
+            }
+            _exportFormHost = host;
         }
 
         private void Exports_Changed(object? sender, EventArgs e) => UpdateExportDisplay();

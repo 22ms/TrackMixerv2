@@ -82,7 +82,6 @@ namespace TrackMixerv2
             KeybindApplicator.ApplyToMainWindow(this);
         }
 
-        public Task ExportActiveTabAsync() => ExportCurrentFileAsync();
 
         internal void ExitPlayerFullScreenFromKeybind(KeyboardAccelerator? sender, KeyboardAcceleratorInvokedEventArgs? args)
         {
@@ -734,7 +733,7 @@ namespace TrackMixerv2
                     }
                 case "exportFile":
                     {
-                        await ExportCurrentFileAsync();
+                        await ToggleExportFormAsync();
                         break;
                     }
             }
@@ -791,30 +790,17 @@ namespace TrackMixerv2
             }
         }
 
-        private async Task ExportCurrentFileAsync()
+        internal async Task ToggleExportFormAsync()
         {
-            try
-            {
-                await ExportCurrentFileCoreAsync();
-            }
-            catch (Exception ex)
-            {
-                Trace.WriteLine($"Export failed: {ex}");
-                await ShowMessageAsync("Export failed", ex.Message);
-            }
-        }
+            if (ActiveMixerPage is not MixerPage page)
+                return;
 
-        private async Task ShowMessageAsync(string title, string message) =>
-            await ContentDialogPresenter.ShowAsync(new ContentDialog
+            if (page.IsExportFormOpen)
             {
-                Title = title,
-                Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
-                CloseButtonText = "OK",
-                XamlRoot = Content.XamlRoot,
-            });
+                page.CloseExportForm();
+                return;
+            }
 
-        private async Task ExportCurrentFileCoreAsync()
-        {
             if (!await IsFFmpegAvailable())
             {
                 ContentDialog ffmpegMissingDialog = new ContentDialog()
@@ -844,264 +830,59 @@ namespace TrackMixerv2
                 return;
             }
 
-            if (ActiveMixerPage is not MixerPage page)
-                return;
+            if (page == ActiveMixerPage)
+                page.OpenExportForm();
+        }
 
-            var wasPlaying = page.PauseMediaIfPlaying();
-            try
-            {
-                double[] levels = page.GetVolumeLevels();
+        /// <param name="targetSizeMB">0 exports in best quality.</param>
+        /// <param name="outputPath">Null only copies the export to the clipboard.</param>
+        internal async Task QueueExportAsync(string inputPath, double[] levels, TimeSpan? start, TimeSpan? end, double targetSizeMB, string? outputPath)
+        {
             double[] normalizedLevels = levels.Select(l => l / 100.0).ToArray();
-            string inputPath = page.GetCurrentPath();
-            string outputExtension = ExportPipeline.GetOutputExtension(inputPath);
+            var mediaInfo = await FFmpeg.GetMediaInfo(inputPath);
+            double durationSeconds = ExportPipeline.ComputeExportDurationSeconds(
+                mediaInfo.Duration.TotalSeconds,
+                start.HasValue,
+                start.GetValueOrDefault(),
+                end.HasValue,
+                end.GetValueOrDefault());
+            if (durationSeconds <= 0)
+                throw new InvalidOperationException("Unable to determine the length of the clip.");
 
-            var dialog = new ContentDialog
+            if (targetSizeMB > 0 && ExportFormRules.GetSizeError(targetSizeMB, durationSeconds) is string sizeError)
+                throw new InvalidOperationException(sizeError);
+
+            string? filterComplex = ExportPipeline.BuildFilterComplex(mediaInfo.AudioStreams.Count(), normalizedLevels);
+            var conversion = FFmpeg.Conversions.New()
+                .AddParameter($"-i \"{inputPath}\"");
+            if (filterComplex != null)
             {
-                Title = "Export Options",
-                PrimaryButtonText = "Export",
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Primary,
-                XamlRoot = this.Content.XamlRoot
-            };
-
-            var clipboardOnlyCheckBox = new CheckBox
-            {
-                Content = "Clipboard only",
-                Margin = new Thickness(0, 0, 0, 10)
-            };
-
-            var exportPathTextBox = new TextBox
-            {
-                IsReadOnly = true,
-                Margin = new Thickness(0, 0, 5, 0)
-            };
-
-            var exportPathButton = new Button
-            {
-                Content = "...",
-                Width = 30
-            };
-
-            var exportPathGrid = new Grid
-            {
-                Margin = new Thickness(0, 0, 0, 10)
-            };
-            exportPathGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            exportPathGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            exportPathGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var exportPathLabel = new TextBlock
-            {
-                Text = "Export path:",
-                Margin = new Thickness(0, 0, 5, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            exportPathGrid.Children.Add(exportPathLabel);
-            Grid.SetColumn(exportPathLabel, 0);
-
-            exportPathGrid.Children.Add(exportPathTextBox);
-            Grid.SetColumn(exportPathTextBox, 1);
-
-            exportPathGrid.Children.Add(exportPathButton);
-            Grid.SetColumn(exportPathButton, 2);
-
-            var startTextBox = new TextBox
-            {
-                PlaceholderText = "00:00:00",
-                Width = 150,
-                Margin = new Thickness(5, 0, 0, 0)
-            };
-
-            var endTextBox = new TextBox
-            {
-                PlaceholderText = "00:00:30",
-                Width = 150,
-                Margin = new Thickness(5, 0, 0, 0)
-            };
-
-            var targetSizeTextBox = new TextBox
-            {
-                PlaceholderText = "25",
-                Width = 150,
-                Margin = new Thickness(5, 0, 0, 0)
-            };
-
-            var timePanel = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Margin = new Thickness(0, 0, 0, 10)
-            };
-            timePanel.Children.Add(new TextBlock { Text = "Start:", VerticalAlignment = VerticalAlignment.Center });
-            timePanel.Children.Add(startTextBox);
-            timePanel.Children.Add(new TextBlock { Text = "End:", Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-            timePanel.Children.Add(endTextBox);
-
-            var targetSizePanel = new StackPanel
-            {
-                Orientation = Orientation.Horizontal
-            };
-            targetSizePanel.Children.Add(new TextBlock { Text = "Target file size (MB):", VerticalAlignment = VerticalAlignment.Center });
-            targetSizePanel.Children.Add(targetSizeTextBox);
-
-            var contentPanel = new StackPanel();
-            contentPanel.Children.Add(clipboardOnlyCheckBox);
-            contentPanel.Children.Add(exportPathGrid);
-            contentPanel.Children.Add(timePanel);
-            contentPanel.Children.Add(targetSizePanel);
-
-            dialog.Content = contentPanel;
-
-            clipboardOnlyCheckBox.Checked += (s, e) =>
-            {
-                exportPathTextBox.IsEnabled = false;
-                exportPathButton.IsEnabled = false;
-            };
-            clipboardOnlyCheckBox.Unchecked += (s, e) =>
-            {
-                exportPathTextBox.IsEnabled = true;
-                exportPathButton.IsEnabled = true;
-            };
-
-            exportPathButton.Click += async (s, e) =>
-            {
-                var savePicker = new FileSavePicker();
-                savePicker.SuggestedStartLocation = PickerLocationId.VideosLibrary;
-                savePicker.FileTypeChoices.Add("Video Files", new List<string> { outputExtension });
-                savePicker.SuggestedFileName = $"{Path.GetFileNameWithoutExtension(inputPath)}_MIXED{outputExtension}";
-
-                var hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-                WinRT.Interop.InitializeWithWindow.Initialize(savePicker, hWnd);
-
-                var outputFile = await savePicker.PickSaveFileAsync();
-                if (outputFile != null)
-                {
-                    exportPathTextBox.Text = outputFile.Path;
-                }
-            };
-
-            var result = await ContentDialogPresenter.ShowAsync(dialog);
-
-            if (result == ContentDialogResult.Primary)
-            {
-                bool clipboardOnly = clipboardOnlyCheckBox.IsChecked == true;
-                string outputPath = exportPathTextBox.Text;
-
-                if (!clipboardOnly && string.IsNullOrEmpty(outputPath))
-                {
-                    await ShowMessageAsync("Error", "Please specify an export path or select 'Clipboard only'.");
-                    return;
-                }
-
-                if (!clipboardOnly && string.Equals(Path.GetFullPath(outputPath), Path.GetFullPath(inputPath), StringComparison.OrdinalIgnoreCase))
-                {
-                    await ShowMessageAsync("Error", "The export can't replace the clip it is made from. Please choose another name.");
-                    return;
-                }
-
-                TimeSpan startTime = TimeSpan.Zero;
-                TimeSpan endTime = TimeSpan.Zero;
-                bool hasStartTime = !string.IsNullOrWhiteSpace(startTextBox.Text);
-                bool hasEndTime = !string.IsNullOrWhiteSpace(endTextBox.Text);
-
-                double targetFileSizeMB = 25;
-                bool hasTargetSize = !string.IsNullOrWhiteSpace(targetSizeTextBox.Text);
-
-                try
-                {
-                    if (hasStartTime)
-                        startTime = ExportPipeline.ParseTimeInput(startTextBox.Text);
-
-                    if (hasEndTime)
-                        endTime = ExportPipeline.ParseTimeInput(endTextBox.Text);
-
-                    if (hasStartTime && hasEndTime && startTime >= endTime)
-                    {
-                        throw new Exception("Start time must be less than end time.");
-                    }
-
-                    if (hasTargetSize)
-                    {
-                        if (!DecimalInput.TryParse(targetSizeTextBox.Text, out targetFileSizeMB) || targetFileSizeMB <= 0)
-                        {
-                            throw new Exception("Target file size must be a positive number.");
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    await ShowMessageAsync("Invalid Input", $"Error parsing input: {ex.Message}");
-                    return;
-                }
-
-                var mediaInfo = await FFmpeg.GetMediaInfo(inputPath);
-                var audioStreams = mediaInfo.AudioStreams.ToList();
-
-                double durationSeconds = ExportPipeline.ComputeExportDurationSeconds(
-                    mediaInfo.Duration.TotalSeconds,
-                    hasStartTime,
-                    startTime,
-                    hasEndTime,
-                    endTime);
-
-                if (durationSeconds <= 0)
-                {
-                    await ShowMessageAsync("Error", "Unable to determine media duration.");
-                    return;
-                }
-
-                double audioBitrate = 128 * 1000;
-                double videoBitrateKbps = ExportPipeline.ComputeVideoBitrateKbps(targetFileSizeMB, durationSeconds, audioBitrate);
-
-                if (videoBitrateKbps <= 0)
-                {
-                    await ShowMessageAsync("Error", "Target file size is too small for the given duration.");
-                    return;
-                }
-
-                string videoBitrateKbpsText = videoBitrateKbps.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-                string audioBitrateKbps = (audioBitrate / 1000).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-                string? filterComplex = ExportPipeline.BuildFilterComplex(audioStreams.Count, normalizedLevels);
-
-                var conversion = FFmpeg.Conversions.New()
-                    .AddParameter($"-i \"{inputPath}\"");
-                if (filterComplex != null)
-                {
-                    conversion
-                        .AddParameter($"-filter_complex \"{filterComplex}\"")
-                        .AddParameter($"-map {ExportPipeline.MixedAudioLabel}");
-                }
                 conversion
-                    .AddParameter("-map 0:v")
-                    .AddParameter("-c:v libx264")
-                    .AddParameter($"-b:v {videoBitrateKbpsText}k");
-                if (filterComplex != null)
-                    conversion.AddParameter($"-c:a aac -b:a {audioBitrateKbps}k");
-
-                if (hasStartTime)
-                    conversion.AddParameter($"-ss {startTime}");
-
-                if (hasEndTime)
-                    conversion.AddParameter($"-to {endTime}");
-
-                if (clipboardOnly)
-                {
-                    Directory.CreateDirectory(AppPaths.ScratchDirectory);
-                    outputPath = Path.Combine(AppPaths.ScratchDirectory, $"{Guid.NewGuid()}{outputExtension}");
-                    RecordTemporaryFile(outputPath);
-                }
-
-                Exports.Add(new ExportJob(
-                    Helper.GetTitleFromPath(inputPath),
-                    outputPath,
-                    clipboardOnly,
-                    (job, cancellation) => RunExportAsync(job, conversion, durationSeconds, cancellation)));
+                    .AddParameter($"-filter_complex \"{filterComplex}\"")
+                    .AddParameter($"-map {ExportPipeline.MixedAudioLabel}");
             }
-            }
-            finally
+            conversion
+                .AddParameter("-map 0:v")
+                .AddParameter(ExportPipeline.BuildEncoderArguments(targetSizeMB, durationSeconds, hasAudio: filterComplex != null));
+
+            if (start.HasValue)
+                conversion.AddParameter($"-ss {start}");
+            if (end.HasValue)
+                conversion.AddParameter($"-to {end}");
+
+            bool clipboardOnly = outputPath == null;
+            if (outputPath == null)
             {
-                page.ResumeMediaIfWasPlaying(wasPlaying);
+                Directory.CreateDirectory(AppPaths.ScratchDirectory);
+                outputPath = Path.Combine(AppPaths.ScratchDirectory, $"{Guid.NewGuid()}{ExportPipeline.GetOutputExtension(inputPath)}");
+                RecordTemporaryFile(outputPath);
             }
+
+            Exports.Add(new ExportJob(
+                Helper.GetTitleFromPath(inputPath),
+                outputPath,
+                clipboardOnly,
+                (job, cancellation) => RunExportAsync(job, conversion, durationSeconds, cancellation)));
         }
 
         private async Task RunExportAsync(ExportJob job, IConversion conversion, double durationSeconds, CancellationToken cancellation)

@@ -112,6 +112,12 @@ namespace TrackMixerv2
 
         public double PlaybackRate => _temporaryRate ?? _baseRate;
 
+        /// <summary>Zero until the clip is loaded.</summary>
+        public TimeSpan Duration => _duration;
+
+        /// <summary>Stay on the clip when it ends, whatever the autoplay mode.</summary>
+        public bool HoldAutoplay { get; set; }
+
         public TimeSpan Position
         {
             get
@@ -546,6 +552,9 @@ namespace TrackMixerv2
             NotifyPlaybackState();
             UpdateTransport();
 
+            if (HoldAutoplay)
+                return;
+
             switch (AutoplayMode)
             {
                 case AutoplayMode.Forward:
@@ -892,6 +901,7 @@ namespace TrackMixerv2
             MainMediaPlayer.Padding = new Thickness(0, 0, right, DockedControlBarHeight);
             if (customMixedMediaPlayerControl.ControlBar != null)
                 customMixedMediaPlayerControl.ControlBar.Margin = new Thickness(0, 0, right, 0);
+            ExportFormHost.Margin = new Thickness(8, 0, 0, 8 + (customMixedMediaPlayerControl.ControlBar?.ActualHeight ?? 0));
         }
 
         private void ApplyControlBarMode()

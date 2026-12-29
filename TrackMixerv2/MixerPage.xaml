@@ -464,9 +464,20 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
+                    <Border x:Name="ExportFormCard"
+                            Visibility="Collapsed"
+                            Margin="0,0,0,14"
+                            Padding="10"
+                            BorderBrush="{ThemeResource DividerStrokeColorDefault}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Background="{ThemeResource LayerFillColorAltBrush}"/>
+
                     <Border x:Name="ExportCard"
+                            Grid.Row="1"
                             Visibility="Collapsed"
                             Margin="0,0,0,14"
                             Padding="4"
@@ -554,7 +565,7 @@
                     </Border>
 
                     <Border x:Name="PlaylistCard"
-                            Grid.Row="1"
+                            Grid.Row="2"
                             Visibility="Collapsed"
                             Margin="0,0,0,14"
                             Padding="4"
@@ -600,7 +611,7 @@
                         </ItemsControl>
                     </Border>
 
-                    <Border Grid.Row="2"
+                    <Border Grid.Row="3"
                             VerticalAlignment="Top"
                             Padding="0"
                             BorderBrush="{ThemeResource DividerStrokeColorDefault}"

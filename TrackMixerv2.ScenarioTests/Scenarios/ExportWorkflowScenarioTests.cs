@@ -171,6 +171,13 @@ public sealed class ExportWorkflowScenarioTests
     }
 
     [Fact]
+    public void Export_encodes_for_a_size_or_for_quality()
+    {
+        Assert.Equal("-c:v libx264 -b:v 6862.51k -c:a aac -b:a 128k", ExportPipeline.BuildEncoderArguments(25, 30, hasAudio: true));
+        Assert.Equal("-c:v libx264 -crf 18", ExportPipeline.BuildEncoderArguments(0, 30, hasAudio: false));
+    }
+
+    [Fact]
     public void Export_writes_to_a_partial_file_next_to_the_target()
     {
         string partial = ExportPipeline.GetPartialPath(@"C:\clips\my.clip.mkv");

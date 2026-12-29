@@ -115,6 +115,17 @@ public static partial class ExportPipeline
         return Math.Clamp(seconds / durationSeconds * 100, 0, 100);
     }
 
+    /// <param name="targetSizeMB">0 encodes in best quality, whatever size that takes.</param>
+    public static string BuildEncoderArguments(double targetSizeMB, double durationSeconds, bool hasAudio)
+    {
+        bool bestQuality = targetSizeMB <= 0;
+        string video = bestQuality
+            ? "-crf 18"
+            : string.Create(CultureInfo.InvariantCulture, $"-b:v {ComputeVideoBitrateKbps(targetSizeMB, durationSeconds):0.##}k");
+        string audio = hasAudio ? $" -c:a aac -b:a {(bestQuality ? 256 : 128)}k" : "";
+        return $"-c:v libx264 {video}{audio}";
+    }
+
     /// <summary>A failed ffmpeg run reports its whole output; the reason is the last line.</summary>
     public static string GetFailureReason(string message) =>
         message.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "";

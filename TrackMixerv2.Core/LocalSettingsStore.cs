@@ -26,6 +26,8 @@ public static class LocalSettingsStore
         public const string ControlBarUnpinned = "ControlBarUnpinned";
         public const string RootFoldersJson = "RootFoldersJson";
         public const string LicenseAccepted = "LicenseAccepted";
+        public const string ExportFolder = "ExportFolder";
+        public const string ExportSizeMB = "ExportSizeMB";
     }
 
     public const int DefaultSkipSeconds = 5;
