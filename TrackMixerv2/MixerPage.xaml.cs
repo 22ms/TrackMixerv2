@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -14,13 +15,14 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.Storage;
+using Windows.Storage.FileProperties;
 using Windows.System;
 using Windows.UI.Core;
 using static TrackMixerv2.PlaylistHelper;
 
 namespace TrackMixerv2
 {
-    public sealed record PlaylistRow(string Path, string Title, bool IsCurrent);
+    public sealed record PlaylistRow(string Path, string Title, bool IsCurrent, BitmapImage Thumbnail);
 
     public sealed partial class MixerPage : Page
     {
@@ -64,6 +66,7 @@ namespace TrackMixerv2
         private bool _deleteFlyoutWasPlaying;
         private const int PlaylistRowCount = 5;
         private int _playlistRefresh;
+        private List<PlaylistRow> _playlistRows = [];
         public string path;
         public MixerPage(string path)
         {
@@ -788,10 +791,40 @@ namespace TrackMixerv2
             if (refresh != _playlistRefresh)
                 return;
 
-            PlaylistItems.ItemsSource = nearby
-                .Select(clip => new PlaylistRow(clip, Helper.GetTitleFromPath(clip), IsCurrentClip(clip)))
+            // Clips that stay in the list keep their image, so moving through it does not flicker.
+            var thumbnails = _playlistRows.ToDictionary(row => row.Path, row => row.Thumbnail, StringComparer.OrdinalIgnoreCase);
+            _playlistRows = nearby
+                .Select(clip => new PlaylistRow(
+                    clip,
+                    Helper.GetTitleFromPath(clip),
+                    IsCurrentClip(clip),
+                    thumbnails.GetValueOrDefault(clip) ?? LoadThumbnail(clip)))
                 .ToList();
+            PlaylistItems.ItemsSource = _playlistRows;
             PlaylistCard.Visibility = nearby.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private static BitmapImage LoadThumbnail(string clip)
+        {
+            var image = new BitmapImage();
+            _ = FillAsync();
+            return image;
+
+            async Task FillAsync()
+            {
+                try
+                {
+                    StorageFile file = await StorageFile.GetFileFromPathAsync(clip);
+                    using StorageItemThumbnail thumbnail = await file.GetThumbnailAsync(ThumbnailMode.SingleItem, 160, ThumbnailOptions.ResizeThumbnail);
+                    // Without a frame Windows returns the icon of the file type.
+                    if (thumbnail?.Type == ThumbnailType.Image)
+                        await image.SetSourceAsync(thumbnail);
+                }
+                catch (Exception ex)
+                {
+                    Trace.WriteLine($"Loading the thumbnail of '{clip}' failed: {ex.Message}");
+                }
+            }
         }
 
         private bool IsCurrentClip(string clip) => string.Equals(clip, path, StringComparison.OrdinalIgnoreCase);
