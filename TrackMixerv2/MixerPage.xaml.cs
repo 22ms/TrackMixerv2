@@ -470,7 +470,6 @@ namespace TrackMixerv2
                 CancelKeybindRecording();
             SidePanel.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
             MixedMediaPlayer.SetSidePanelWidth(collapsed ? 0 : SidePanel.Width);
-            SidePanel.Margin = new Thickness(0, 0, 0, MixedMediaPlayer.DockedControlBarHeight);
             SetTransportToolsVisible(_isFullScreen || collapsed);
         }
 

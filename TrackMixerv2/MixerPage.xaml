@@ -260,7 +260,7 @@
 
 
 
-        <!-- Lies over the free space the player leaves on its right, above the control bar. -->
+        <!-- Lies over the free space the player leaves on its right. -->
         <Border x:Name="SidePanel"
                 Grid.Row="1"
                 Width="360"

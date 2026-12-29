@@ -861,7 +861,7 @@ namespace TrackMixerv2
         }
 
         /// <summary>Height the pinned control bar takes below the video; 0 while it overlays the video.</summary>
-        public double DockedControlBarHeight =>
+        private double DockedControlBarHeight =>
             IsControlBarOverlay ? 0 : customMixedMediaPlayerControl.ControlBar?.ActualHeight ?? 0;
 
         private bool IsControlBarOverlay => _isFullScreen || !_controlBarPinned;
@@ -890,9 +890,8 @@ namespace TrackMixerv2
         {
             double right = _isFullScreen ? 0 : _sidePanelWidth;
             MainMediaPlayer.Padding = new Thickness(0, 0, right, DockedControlBarHeight);
-            // Docked, the bar spans the window below the side panel; as an overlay it must not cover the panel.
             if (customMixedMediaPlayerControl.ControlBar != null)
-                customMixedMediaPlayerControl.ControlBar.Margin = new Thickness(0, 0, IsControlBarOverlay ? right : 0, 0);
+                customMixedMediaPlayerControl.ControlBar.Margin = new Thickness(0, 0, right, 0);
         }
 
         private void ApplyControlBarMode()
