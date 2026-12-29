@@ -506,12 +506,10 @@ namespace TrackMixerv2
             ExportDeleteRow.Children.Remove(ExportButton);
             ExportDeleteRow.Children.Remove(DeleteVideoButton);
             MixerToolsGrid.Children.Remove(RatingControlsGrid);
-            MixerToolsGrid.Children.Remove(PlaylistControlsStack);
 
             control.FullscreenMixerToolsLeadingHost.Children.Add(ExportButton);
             control.FullscreenMixerToolsLeadingHost.Children.Add(DeleteVideoButton);
             control.FullscreenMixerToolsTrailingHost.Children.Add(RatingControlsGrid);
-            control.FullscreenMixerToolsTrailingHost.Children.Add(PlaylistControlsStack);
 
             control.FullscreenMixerToolsHost.Visibility = Visibility.Visible;
             ApplyFullscreenCompactStyles();
@@ -528,7 +526,6 @@ namespace TrackMixerv2
             control.FullscreenMixerToolsLeadingHost.Children.Remove(ExportButton);
             control.FullscreenMixerToolsLeadingHost.Children.Remove(DeleteVideoButton);
             control.FullscreenMixerToolsTrailingHost.Children.Remove(RatingControlsGrid);
-            control.FullscreenMixerToolsTrailingHost.Children.Remove(PlaylistControlsStack);
 
             ExportDeleteRow.Children.Add(ExportButton);
             Grid.SetColumn(ExportButton, 0);
@@ -536,7 +533,6 @@ namespace TrackMixerv2
             Grid.SetColumn(DeleteVideoButton, 1);
 
             MixerToolsGrid.Children.Add(RatingControlsGrid);
-            MixerToolsGrid.Children.Add(PlaylistControlsStack);
 
             control.FullscreenMixerToolsHost.Visibility = Visibility.Collapsed;
             RestoreFullscreenCompactStyles();
@@ -587,8 +583,6 @@ namespace TrackMixerv2
             RatingSlider.MinWidth = 96;
             RatingSlider.MaxWidth = 128;
             RatingControlsGrid.MinWidth = 140;
-
-            PlaylistDivider.Visibility = Visibility.Visible;
         }
 
         private void RestoreFullscreenCompactStyles()
@@ -613,7 +607,6 @@ namespace TrackMixerv2
             RatingSlider.MaxWidth = _ratingSliderMaxWidth;
             RatingControlsGrid.MinWidth = _ratingControlsMinWidth;
 
-            PlaylistDivider.Visibility = Visibility.Collapsed;
         }
 
         private async void OpenLink_Click(object sender, RoutedEventArgs e)
@@ -807,7 +800,19 @@ namespace TrackMixerv2
                     thumbnails.GetValueOrDefault(clip) ?? LoadThumbnail(clip)))
                 .ToList();
             PlaylistItems.ItemsSource = _playlistRows;
-            PlaylistCard.Visibility = nearby.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            PlaylistEmptyText.Text = nearby.Count > 0 ? "" : DescribeEmptyPlaylist();
+            PlaylistEmptyText.Visibility = nearby.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private string DescribeEmptyPlaylist()
+        {
+            PlaylistConfig config = MixedMediaPlayer.PlaylistConfig;
+            if (!config.SubfolderOnly && AppState.ROOT_FOLDERS is not { Count: > 0 })
+                return "Add a root folder in the File menu to see your clips here.";
+
+            return config.PlaylistMode == PlaylistMode.Rating
+                ? $"No rated clips from the last {PlaylistFilterTimeValue.Value} {PlaylistFilterTimeUnit.SelectedItem}."
+                : "No clips found.";
         }
 
         private static BitmapImage LoadThumbnail(string clip)
@@ -841,38 +846,28 @@ namespace TrackMixerv2
                 OpenNewMedia(clip);
         }
 
-        private void PlaylistFilterTimeUnit_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            MixedMediaPlayer.PlaylistConfig.TimeSpan = TimeSpanFromUnitValue((TimeUnit)PlaylistFilterTimeUnit.SelectedIndex, PlaylistFilterTimeValue.Value);
-        }
+        private void PlaylistFilterTimeUnit_SelectionChanged(object sender, SelectionChangedEventArgs e) => ApplyPlaylistTime();
 
-        private void PlaylistFilterTimeValue_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+        private void PlaylistFilterTimeValue_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => ApplyPlaylistTime();
+
+        private void ApplyPlaylistTime()
         {
+            // An emptied NumberBox has no number.
+            if (double.IsNaN(PlaylistFilterTimeValue.Value))
+                return;
+
             MixedMediaPlayer.PlaylistConfig.TimeSpan = TimeSpanFromUnitValue((TimeUnit)PlaylistFilterTimeUnit.SelectedIndex, PlaylistFilterTimeValue.Value);
         }
 
         private void PlaylistFilterMode_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is not RadioMenuFlyoutItem item || item.Tag is not string tag)
-                return;
-
-            switch (tag)
-            {
-                case "chrono":
-                    PlaylistFilterTimeValue.Visibility = Visibility.Collapsed;
-                    PlaylistFilterTimeUnit.Visibility = Visibility.Collapsed;
-                    PlaylistFilterSelectionIcon.Glyph = "\uE81C";
-                    MixedMediaPlayer.PlaylistConfig.PlaylistMode = PlaylistMode.Chrono;
-                    break;
-                case "rating":
-                    PlaylistFilterTimeValue.Visibility = Visibility.Visible;
-                    PlaylistFilterTimeUnit.Visibility = Visibility.Visible;
-                    PlaylistFilterSelectionIcon.Glyph = "\uE728";
-
-                    MixedMediaPlayer.PlaylistConfig.PlaylistMode = PlaylistMode.Rating;
-                    MixedMediaPlayer.PlaylistConfig.TimeSpan = TimeSpanFromUnitValue((TimeUnit)PlaylistFilterTimeUnit.SelectedIndex, PlaylistFilterTimeValue.Value);
-                    break;
-            }
+            bool rating = sender == PlaylistFilterRating;
+            PlaylistFilterChrono.IsChecked = !rating;
+            PlaylistFilterRating.IsChecked = rating;
+            PlaylistFilterTime.Visibility = rating ? Visibility.Visible : Visibility.Collapsed;
+            MixedMediaPlayer.PlaylistConfig.PlaylistMode = rating ? PlaylistMode.Rating : PlaylistMode.Chrono;
+            if (rating)
+                ApplyPlaylistTime();
         }
 
         public void OpenNewMedia(string path) => MixedMediaPlayer.OpenMedia(path);

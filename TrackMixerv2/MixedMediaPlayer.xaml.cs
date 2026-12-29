@@ -608,13 +608,6 @@ namespace TrackMixerv2
         {
             if (currentVideo != null)
                 PrewarmPlaylistIndex(PlaylistConfig, currentVideo);
-
-            if (PlaylistConfig.PlaylistMode == PlaylistMode.Chrono)
-                return;
-
-            string? ratedVideo = IsInRatings(PlaylistConfig, currentVideo);
-            if (ratedVideo != null)
-                dispatcherQueue.TryEnqueue(() => OpenMedia(ratedVideo));
         }
 
         private void NotifyPlaybackState()

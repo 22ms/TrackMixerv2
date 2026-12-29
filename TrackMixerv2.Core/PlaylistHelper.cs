@@ -84,21 +84,6 @@ public class PlaylistHelper
         Previous
     }
 
-    public static string? IsInRatings(PlaylistConfig playlistConfig, string? currentFile)
-    {
-        if (currentFile == null || playlistConfig == null) return null;
-        IReadOnlyList<string> scope = ResolveScopeFolders(playlistConfig, currentFile);
-        if (scope.Count == 0) return null;
-
-        PlaylistIndex playlist = PlaylistIndexCache.GetRating(scope, playlistConfig.TimeSpan);
-        if (playlist.OrderedPaths.Count <= 0) return null;
-
-        bool ratingAboveZero = AppState.TRACK_METADATA.TryGetValue(currentFile, out TrackMetadata? metadata)
-            && metadata.Rating > 0;
-        if (playlist.TryGetIndex(currentFile, out _) && ratingAboveZero) return null;
-        return playlist.OrderedPaths[0];
-    }
-
     public static async Task<string?> GetTrack(PlaylistConfig playlistConfig, string? currentFile, Direction direction)
     {
         if (AppState.ROOT_FOLDERS == null || AppState.ROOT_FOLDERS.Count == 0)

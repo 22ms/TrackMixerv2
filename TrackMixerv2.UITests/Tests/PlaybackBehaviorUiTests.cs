@@ -78,7 +78,6 @@ public sealed class PlaybackBehaviorUiTests : IDisposable
     [Fact]
     public void Playback_keys_work_again_after_typing_in_the_playlist_number_box()
     {
-        _session.Require("PlaylistFilterDropdown").AsButton().Invoke();
         _session.Require("PlaylistFilterRating").Click();
         var numberBox = _session.Require("PlaylistFilterTimeValue");
         numberBox.Click();

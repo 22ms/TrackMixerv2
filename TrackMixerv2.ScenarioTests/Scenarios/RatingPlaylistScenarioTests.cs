@@ -35,7 +35,7 @@ public sealed class RatingPlaylistScenarioTests : IDisposable
     }
 
     [Fact]
-    public void Unrated_clip_is_redirected_to_top_rated_clip_in_window()
+    public async Task Next_from_an_unrated_clip_goes_to_the_best_rated_one()
     {
         var now = DateTime.Now.AddHours(-2);
         string unrated = _library.AddClip("new-clip.mp4", now);
@@ -45,20 +45,9 @@ public sealed class RatingPlaylistScenarioTests : IDisposable
         AppState.TRACK_METADATA[ratedLow] = new TrackMetadata(3, new List<double> { 80 });
         AppState.TRACK_METADATA[ratedHigh] = new TrackMetadata(8, new List<double> { 60 });
 
-        Assert.Equal(ratedHigh, IsInRatings(_config, unrated));
-    }
-
-    [Fact]
-    public void Rated_clip_stays_put_when_already_in_rating_playlist()
-    {
-        var now = DateTime.Now.AddHours(-1);
-        string clip = _library.AddClip("rated.mp4", now);
-        string other = _library.AddClip("other.mp4", now.AddMinutes(-3));
-
-        AppState.TRACK_METADATA[clip] = new TrackMetadata(7, new List<double> { 100 });
-        AppState.TRACK_METADATA[other] = new TrackMetadata(9, new List<double> { 100 });
-
-        Assert.Null(IsInRatings(_config, clip));
+        Assert.Equal(ratedHigh, await GetTrack(_config, unrated, Direction.Next));
+        Assert.Null(await GetTrack(_config, unrated, Direction.Previous));
+        Assert.Equal([ratedHigh, ratedLow], GetNearbyTracks(_config, unrated, 5));
     }
 
     [Fact]
@@ -89,7 +78,7 @@ public sealed class RatingPlaylistScenarioTests : IDisposable
         AppState.TRACK_METADATA[zeroRated] = new TrackMetadata(0, new List<double> { 50 });
 
         Assert.Null(await GetTrack(_config, rated, Direction.Next));
-        Assert.Equal(rated, IsInRatings(_config, zeroRated));
+        Assert.Equal(rated, await GetTrack(_config, zeroRated, Direction.Next));
     }
 
     [Fact]
