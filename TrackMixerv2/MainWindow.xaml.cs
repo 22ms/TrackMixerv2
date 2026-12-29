@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.DataTransfer;
@@ -27,6 +28,7 @@ namespace TrackMixerv2
         private string[] launchFiles = null;
         public static bool MainWindowActivated;
         public static MainWindow Instance;
+        internal static ExportQueue Exports { get; } = new();
         private MixedMediaPlayer _fullScreenPlayer;
         private FrameworkElement _fullScreenPlayerHost;
         private MixerPage _fullScreenMixerPage;
@@ -148,6 +150,7 @@ namespace TrackMixerv2
 
         private void MainWindow_Closed(object sender, WindowEventArgs args)
         {
+            Exports.CancelAll();
             ExitPlayerFullScreen();
             CustomDragRegion.Loaded -= TitleBarDragRegion_Loaded;
             CustomDragRegion.SizeChanged -= TitleBarDragRegion_SizeChanged;
@@ -952,6 +955,12 @@ namespace TrackMixerv2
                     return;
                 }
 
+                if (!clipboardOnly && string.Equals(Path.GetFullPath(outputPath), Path.GetFullPath(inputPath), StringComparison.OrdinalIgnoreCase))
+                {
+                    await ShowMessageAsync("Error", "The export can't replace the clip it is made from. Please choose another name.");
+                    return;
+                }
+
                 TimeSpan startTime = TimeSpan.Zero;
                 TimeSpan endTime = TimeSpan.Zero;
                 bool hasStartTime = !string.IsNullOrWhiteSpace(startTextBox.Text);
@@ -1040,28 +1049,15 @@ namespace TrackMixerv2
                 if (clipboardOnly)
                 {
                     Directory.CreateDirectory(AppPaths.ScratchDirectory);
-                    string tempPath = Path.Combine(AppPaths.ScratchDirectory, $"{Guid.NewGuid()}{outputExtension}");
-
-                    File.AppendAllLines(AppPaths.TempFilesRecordPath, new[] { tempPath });
-
-                    conversion.SetOutput(tempPath);
-                    conversion.SetOverwriteOutput(true);
-
-                    await conversion.Start();
-
-                    await CopyFileToClipboardAsync(tempPath);
-                    await ShowMessageAsync("Success", "File exported to clipboard successfully!");
+                    outputPath = Path.Combine(AppPaths.ScratchDirectory, $"{Guid.NewGuid()}{outputExtension}");
+                    RecordTemporaryFile(outputPath);
                 }
-                else
-                {
-                    conversion.SetOutput(outputPath);
-                    conversion.SetOverwriteOutput(true);
 
-                    await conversion.Start();
-
-                    await CopyFileToClipboardAsync(outputPath);
-                    await ShowMessageAsync("Success", "File exported and copied to clipboard successfully!");
-                }
+                Exports.Add(new ExportJob(
+                    Helper.GetTitleFromPath(inputPath),
+                    outputPath,
+                    clipboardOnly,
+                    (job, cancellation) => RunExportAsync(job, conversion, durationSeconds, cancellation)));
             }
             }
             finally
@@ -1070,7 +1066,55 @@ namespace TrackMixerv2
             }
         }
 
-        private async Task CopyFileToClipboardAsync(string filePath)
+        private async Task RunExportAsync(ExportJob job, IConversion conversion, double durationSeconds, CancellationToken cancellation)
+        {
+            string partialPath = ExportPipeline.GetPartialPath(job.OutputPath);
+            RecordTemporaryFile(partialPath);
+            conversion.SetOutput(partialPath);
+            conversion.SetOverwriteOutput(true);
+            // Playback goes on during an export and must not stutter.
+            conversion.SetPriority(ProcessPriorityClass.BelowNormal);
+            conversion.OnDataReceived += (_, e) =>
+            {
+                if (ExportPipeline.ParseProgressPercent(e.Data, durationSeconds) is double percent)
+                    dispatcherQueue.TryEnqueue(() => job.ReportProgress(percent));
+            };
+
+            try
+            {
+                await conversion.Start(cancellation);
+                File.Move(partialPath, job.OutputPath, overwrite: true);
+            }
+            catch
+            {
+                TryDelete(partialPath);
+                // The save dialog creates an empty file for a new name.
+                if (new FileInfo(job.OutputPath) is { Exists: true, Length: 0 })
+                    TryDelete(job.OutputPath);
+                throw;
+            }
+
+            if (job.ClipboardOnly)
+                await CopyFileToClipboardAsync(job.OutputPath);
+        }
+
+        // Deleted at the next start, in case the app closes before it can do it itself.
+        private static void RecordTemporaryFile(string filePath) =>
+            File.AppendAllLines(AppPaths.TempFilesRecordPath, [filePath]);
+
+        private static void TryDelete(string filePath)
+        {
+            try
+            {
+                File.Delete(filePath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Trace.WriteLine($"Deleting '{filePath}' failed: {ex.Message}");
+            }
+        }
+
+        internal static async Task CopyFileToClipboardAsync(string filePath)
         {
             var storageFile = await StorageFile.GetFileFromPathAsync(filePath);
             var dataPackage = new DataPackage();

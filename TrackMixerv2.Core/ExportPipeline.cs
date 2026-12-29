@@ -1,8 +1,9 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace TrackMixerv2;
 
-public static class ExportPipeline
+public static partial class ExportPipeline
 {
     public static TimeSpan ParseTimeInput(string input)
     {
@@ -97,4 +98,34 @@ public static class ExportPipeline
         double videoBitrate = totalTargetBitrate - audioBitrateBps;
         return videoBitrate / 1000;
     }
+
+    /// <summary>
+    /// Percentage from one line of ffmpeg output, or null when the line has no position:
+    /// ffmpeg prints time=N/A or a negative time until the first frame is encoded.
+    /// </summary>
+    public static double? ParseProgressPercent(string? line, double durationSeconds)
+    {
+        Match match = ProgressTimeRegex().Match(line ?? "");
+        if (!match.Success)
+            return null;
+
+        double seconds = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) * 3600
+            + int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) * 60
+            + double.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture);
+        return Math.Clamp(seconds / durationSeconds * 100, 0, 100);
+    }
+
+    /// <summary>A failed ffmpeg run reports its whole output; the reason is the last line.</summary>
+    public static string GetFailureReason(string message) =>
+        message.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "";
+
+    /// <summary>
+    /// Where ffmpeg writes until the export succeeded, so a cancelled or failed export never
+    /// damages a file it was meant to replace. Keeps the extension, which picks the container.
+    /// </summary>
+    public static string GetPartialPath(string outputPath) =>
+        Path.ChangeExtension(outputPath, $".{Guid.NewGuid():N}.partial{Path.GetExtension(outputPath)}");
+
+    [GeneratedRegex(@"\btime=\s*([0-9]+):([0-9]{2}):([0-9]{2}(?:\.[0-9]+)?)")]
+    private static partial Regex ProgressTimeRegex();
 }

@@ -327,12 +327,21 @@
                                         AutomationProperties.AutomationId="ExportButton"
                                         Click="ExportButton_Click"
                                         Style="{StaticResource AccentButtonStyle}"
+                                        HorizontalContentAlignment="Stretch"
                                         Padding="12,8"
                                         ToolTipService.ToolTip="Export current clip with track mix">
-                                    <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
-                                        <FontIcon Glyph="&#xE898;" FontSize="14"/>
-                                        <TextBlock Text="Export" FontSize="13" VerticalAlignment="Center"/>
-                                    </StackPanel>
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                                            <FontIcon Glyph="&#xE898;" FontSize="14"/>
+                                            <TextBlock x:Name="ExportButtonLabel" Text="Export" FontSize="13" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <ProgressBar x:Name="ExportProgressBar"
+                                                     AutomationProperties.AutomationId="ExportProgressBar"
+                                                     AutomationProperties.Name="Export progress"
+                                                     VerticalAlignment="Bottom"
+                                                     Margin="0,0,0,-6"
+                                                     Visibility="Collapsed"/>
+                                    </Grid>
                                 </Button>
                                 <Button x:Name="DeleteVideoButton"
                                         Grid.Column="1"
@@ -454,9 +463,98 @@
                 <Grid Grid.Row="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
+                    <Border x:Name="ExportCard"
+                            Visibility="Collapsed"
+                            Margin="0,0,0,14"
+                            Padding="4"
+                            BorderBrush="{ThemeResource DividerStrokeColorDefault}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Background="{ThemeResource LayerFillColorAltBrush}">
+                        <ScrollViewer MaxHeight="120">
+                            <ItemsControl x:Name="ExportItems" IsTabStop="False" AutomationProperties.AutomationId="ExportItems">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="local:ExportJob">
+                                        <Grid Padding="6,4" ColumnSpacing="6" ToolTipService.ToolTip="{x:Bind OutputPath}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="{x:Bind Title}"
+                                                       FontSize="12"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{x:Bind Status, Mode=OneWay}"
+                                                       FontSize="12"
+                                                       VerticalAlignment="Center"/>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+                                                <Button Tag="{x:Bind}"
+                                                        Click="CopyExport_Click"
+                                                        Visibility="{x:Bind CanCopy, Mode=OneWay}"
+                                                        IsTabStop="False"
+                                                        Background="Transparent"
+                                                        BorderThickness="0"
+                                                        Padding="6"
+                                                        AutomationProperties.Name="Copy file"
+                                                        ToolTipService.ToolTip="Copy file">
+                                                    <FontIcon Glyph="&#xE8C8;" FontSize="12"/>
+                                                </Button>
+                                                <Button Tag="{x:Bind}"
+                                                        Click="ShowExportInFolder_Click"
+                                                        Visibility="{x:Bind CanShowInFolder, Mode=OneWay}"
+                                                        IsTabStop="False"
+                                                        Background="Transparent"
+                                                        BorderThickness="0"
+                                                        Padding="6"
+                                                        AutomationProperties.Name="Show in folder"
+                                                        ToolTipService.ToolTip="Show in folder">
+                                                    <FontIcon Glyph="&#xE838;" FontSize="12"/>
+                                                </Button>
+                                                <Button Tag="{x:Bind}"
+                                                        Click="RemoveExport_Click"
+                                                        IsTabStop="False"
+                                                        Background="Transparent"
+                                                        BorderThickness="0"
+                                                        Padding="6"
+                                                        AutomationProperties.Name="{x:Bind RemoveLabel, Mode=OneWay}"
+                                                        ToolTipService.ToolTip="{x:Bind RemoveLabel, Mode=OneWay}">
+                                                    <FontIcon Glyph="&#xE711;" FontSize="12"/>
+                                                </Button>
+                                            </StackPanel>
+                                            <ProgressBar Grid.Row="1"
+                                                         Grid.ColumnSpan="3"
+                                                         Value="{x:Bind Percent, Mode=OneWay}"
+                                                         Visibility="{x:Bind IsRunning, Mode=OneWay}"
+                                                         AutomationProperties.Name="Export progress"/>
+                                            <TextBlock Grid.Row="2"
+                                                       Grid.ColumnSpan="3"
+                                                       Text="{x:Bind Error, Mode=OneWay}"
+                                                       ToolTipService.ToolTip="{x:Bind Error, Mode=OneWay}"
+                                                       Visibility="{x:Bind IsFailed, Mode=OneWay}"
+                                                       FontSize="12"
+                                                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                                       TextWrapping="Wrap"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       MaxLines="2"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+
                     <Border x:Name="PlaylistCard"
+                            Grid.Row="1"
                             Visibility="Collapsed"
                             Margin="0,0,0,14"
                             Padding="4"
@@ -493,7 +591,7 @@
                         </ItemsControl>
                     </Border>
 
-                    <Border Grid.Row="1"
+                    <Border Grid.Row="2"
                             VerticalAlignment="Top"
                             Padding="0"
                             BorderBrush="{ThemeResource DividerStrokeColorDefault}"

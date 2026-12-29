@@ -48,7 +48,6 @@ namespace TrackMixerv2
         private bool _mixerToolsInTransport;
         private bool _isFullScreen;
         private bool _deleteConfirmed;
-        private TextBlock? _exportButtonLabel;
         private TextBlock? _deleteButtonLabel;
         private Thickness _exportButtonPadding;
         private Thickness _deleteButtonPadding;
@@ -93,6 +92,9 @@ namespace TrackMixerv2
             PreferencesDialog.Opened += PreferencesDialog_Opened;
             PreferencesDialog.PrimaryButtonClick += PreferencesDialog_PrimaryButtonClick;
             LoadMetadata(path);
+            ExportItems.ItemsSource = MainWindow.Exports.Jobs;
+            MainWindow.Exports.Changed += Exports_Changed;
+            UpdateExportDisplay();
             Loaded += MixerPage_Loaded;
             Unloaded += MixerPage_Unloaded;
             KeybindRecordingCapture.PreviewKeyDown += KeybindRecordingCapture_PreviewKeyDown;
@@ -493,7 +495,6 @@ namespace TrackMixerv2
 
         private void MoveMixerToolsToTransport(MixedMediaPlayerControl control)
         {
-            _exportButtonLabel ??= GetButtonLabel(ExportButton);
             _deleteButtonLabel ??= GetButtonLabel(DeleteVideoButton);
 
             ExportDeleteRow.Children.Remove(ExportButton);
@@ -509,6 +510,7 @@ namespace TrackMixerv2
             control.FullscreenMixerToolsHost.Visibility = Visibility.Visible;
             ApplyFullscreenCompactStyles();
             _mixerToolsInTransport = true;
+            UpdateExportDisplay();
         }
 
         private void RestoreMixerToolsToSidePanel()
@@ -533,6 +535,7 @@ namespace TrackMixerv2
             control.FullscreenMixerToolsHost.Visibility = Visibility.Collapsed;
             RestoreFullscreenCompactStyles();
             _mixerToolsInTransport = false;
+            UpdateExportDisplay();
         }
 
         private static TextBlock? GetButtonLabel(Button button)
@@ -557,8 +560,7 @@ namespace TrackMixerv2
             ExportButton.VerticalAlignment = VerticalAlignment.Center;
             ExportButton.MinWidth = 36;
             ExportButton.MinHeight = 36;
-            if (_exportButtonLabel != null)
-                _exportButtonLabel.Visibility = Visibility.Collapsed;
+            ExportButtonLabel.Visibility = Visibility.Collapsed;
 
             _deleteButtonPadding = DeleteVideoButton.Padding;
             _deleteHorizontalAlignment = DeleteVideoButton.HorizontalAlignment;
@@ -590,8 +592,7 @@ namespace TrackMixerv2
             ExportButton.MinWidth = _exportMinWidth;
             ExportButton.MinHeight = 0;
             ExportButton.VerticalAlignment = VerticalAlignment.Stretch;
-            if (_exportButtonLabel != null)
-                _exportButtonLabel.Visibility = Visibility.Visible;
+            ExportButtonLabel.Visibility = Visibility.Visible;
 
             DeleteVideoButton.Padding = _deleteButtonPadding;
             DeleteVideoButton.HorizontalAlignment = _deleteHorizontalAlignment;
@@ -1158,6 +1159,8 @@ namespace TrackMixerv2
             MixedMediaPlayer.PlaybackStateChanged -= MixedMediaPlayer_PlaybackStateChanged;
             MixedMediaPlayer.PlaylistConfig.PropertyChanged -= PlaylistConfig_PropertyChanged;
             _playlistRefresh++;
+            MainWindow.Exports.Changed -= Exports_Changed;
+            ExportItems.ItemsSource = null;
             for (int i = 0; i < VolumeSliders.Count && i < VolumeSliderChangedHandlers.Count; i++)
                 VolumeSliders[i].ValueChanged -= VolumeSliderChangedHandlers[i];
             for (int i = 0; i < FlyoutVolumeSliders.Count && i < FlyoutVolumeSliderChangedHandlers.Count; i++)
@@ -1308,6 +1311,45 @@ namespace TrackMixerv2
         {
             if (MainWindow.Instance != null)
                 await MainWindow.Instance.ExportActiveTabAsync();
+        }
+
+        private void Exports_Changed(object? sender, EventArgs e) => UpdateExportDisplay();
+
+        private void UpdateExportDisplay()
+        {
+            ExportCard.Visibility = MainWindow.Exports.Jobs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            // The card is hidden along with the side panel, so the small button takes over.
+            ExportJob? running = _mixerToolsInTransport ? MainWindow.Exports.Running : null;
+            ExportProgressBar.Visibility = running != null ? Visibility.Visible : Visibility.Collapsed;
+            ExportProgressBar.Value = running?.Percent ?? 0;
+        }
+
+        private void RemoveExport_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button { Tag: ExportJob job })
+                MainWindow.Exports.Remove(job);
+        }
+
+        private async void CopyExport_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button { Tag: ExportJob job })
+                return;
+
+            try
+            {
+                await MainWindow.CopyFileToClipboardAsync(job.OutputPath);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"Copying '{job.OutputPath}' failed: {ex}");
+            }
+        }
+
+        private void ShowExportInFolder_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button { Tag: ExportJob job })
+                Process.Start("explorer.exe", $"/select,\"{job.OutputPath}\"");
         }
 
         internal bool TryHandleKeybindRecordingKeyDown(KeyRoutedEventArgs args)

@@ -158,6 +158,27 @@ public sealed class ExportWorkflowScenarioTests
         Assert.Throws<FormatException>(() => ExportPipeline.ParseTimeInput(input));
     }
 
+    [Theory]
+    [InlineData("frame=  120 fps= 60 q=28.0 size=     256KiB time=00:00:15.50 bitrate= 135.3kbits/s speed=2.1x", 25.0)]
+    [InlineData("frame=  500 fps= 60 q=-1.0 Lsize=    1024KiB time=00:01:02.10 bitrate= 135.3kbits/s speed=2.1x", 100.0)]
+    [InlineData("frame=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A", null)]
+    [InlineData("frame=    1 fps=0.0 q=0.0 size=       0KiB time=-00:00:00.02 bitrate=N/A speed=N/A", null)]
+    [InlineData("  Duration: 00:01:02.00, start: 0.000000, bitrate: 9000 kb/s", null)]
+    [InlineData(null, null)]
+    public void Export_progress_is_read_from_ffmpeg_output(string? line, double? expectedPercent)
+    {
+        Assert.Equal(expectedPercent, ExportPipeline.ParseProgressPercent(line, durationSeconds: 62));
+    }
+
+    [Fact]
+    public void Export_writes_to_a_partial_file_next_to_the_target()
+    {
+        string partial = ExportPipeline.GetPartialPath(@"C:\clips\my.clip.mkv");
+
+        Assert.StartsWith(@"C:\clips\my.clip.", partial);
+        Assert.EndsWith(".partial.mkv", partial);
+    }
+
     [Fact]
     public void Export_rejects_garbled_trim_input()
     {
