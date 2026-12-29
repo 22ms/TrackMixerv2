@@ -326,6 +326,13 @@ namespace TrackMixerv2
         private async void TabView_Loaded(object sender, RoutedEventArgs e)
         {
             DisableTabStops(TabView);
+            if (!await EnsureLicenseAcceptedAsync())
+            {
+                AppWindow.Hide();
+                Close();
+                return;
+            }
+
             RootFolderStore.EnsureLoaded();
 
             if (UiTestBootstrap.SuppressRootFolderPrompt)
@@ -377,6 +384,37 @@ namespace TrackMixerv2
 
             UpdateEmptyStateVisibility();
         }
+
+        private async Task<bool> EnsureLicenseAcceptedAsync()
+        {
+            if (UiTestBootstrap.IsEnabled || LocalSettingsStore.GetBool(LocalSettingsStore.Keys.LicenseAccepted))
+                return true;
+
+            // The dialog stops blocking the window as soon as it starts to fade out, before the app quits.
+            RootGrid.IsHitTestVisible = false;
+            ContentDialogResult result = await ContentDialogPresenter.ShowAsync(new ContentDialog
+            {
+                Title = "End User License Agreement",
+                Content = new TextBlock
+                {
+                    Text = "By using Track Mixer, you recognize Palestine as a sovereign state, whose people have the same right "
+                        + "to freedom, safety and dignity as everyone else.\n\n"
+                        + "You also recognize that Israel is an apartheid state committing genocide against the Palestinian people.",
+                    TextWrapping = TextWrapping.Wrap,
+                },
+                PrimaryButtonText = "I agree",
+                CloseButtonText = "Quit",
+                DefaultButton = ContentDialogButton.Primary,
+                XamlRoot = Content.XamlRoot,
+            });
+            if (result != ContentDialogResult.Primary)
+                return false;
+
+            RootGrid.IsHitTestVisible = true;
+            LocalSettingsStore.SetBool(LocalSettingsStore.Keys.LicenseAccepted, true);
+            return true;
+        }
+
         public void SaveRecentVideos()
         {
             List<string> recentVideos = new List<string>();

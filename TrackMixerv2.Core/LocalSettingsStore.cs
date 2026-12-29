@@ -25,6 +25,7 @@ public static class LocalSettingsStore
         public const string SidePanelCollapsed = "SidePanelCollapsed";
         public const string ControlBarUnpinned = "ControlBarUnpinned";
         public const string RootFoldersJson = "RootFoldersJson";
+        public const string LicenseAccepted = "LicenseAccepted";
     }
 
     public const int DefaultSkipSeconds = 5;
