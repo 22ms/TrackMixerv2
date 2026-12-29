@@ -20,6 +20,8 @@ using static TrackMixerv2.PlaylistHelper;
 
 namespace TrackMixerv2
 {
+    public sealed record PlaylistRow(string Path, string Title, bool IsCurrent);
+
     public sealed partial class MixerPage : Page
     {
         Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue;
@@ -61,6 +63,8 @@ namespace TrackMixerv2
         bool syncingSuppressRootFolderPromptCheckBox;
         private readonly List<double> _editingTransportRates = new();
         private bool _deleteFlyoutWasPlaying;
+        private const int PlaylistRowCount = 5;
+        private int _playlistRefresh;
         public string path;
         public MixerPage(string path)
         {
@@ -79,6 +83,7 @@ namespace TrackMixerv2
             MixedMediaPlayer.MediaOpening += MixedMediaPlayer_MediaOpening;
             MixedMediaPlayer.MediaLoaded += MixedMediaPlayer_MediaLoaded;
             MixedMediaPlayer.PlaybackStateChanged += MixedMediaPlayer_PlaybackStateChanged;
+            MixedMediaPlayer.PlaylistConfig.PropertyChanged += PlaylistConfig_PropertyChanged;
             ratingValueChangedToken = RatingSlider.RegisterPropertyChangedCallback(RangeBase.ValueProperty, OnRatingValueChanged);
             PlaylistFilterTimeValue.ValueChanged += PlaylistFilterTimeValue_ValueChanged;
             PlaylistFilterTimeUnit.SelectionChanged += PlaylistFilterTimeUnit_SelectionChanged;
@@ -99,6 +104,7 @@ namespace TrackMixerv2
             KeybindApplicator.ApplyToMixerPage(this);
             RefreshKeybindList();
             ApplyControlBarPinState();
+            RefreshPlaylist();
             _holdKeyTimer.Start();
         }
 
@@ -707,6 +713,8 @@ namespace TrackMixerv2
 
                 if (!string.IsNullOrWhiteSpace(targetPath) && File.Exists(targetPath))
                     OpenNewMedia(targetPath);
+                else
+                    RefreshPlaylist();
             }
             catch (Exception ex)
             {
@@ -752,6 +760,45 @@ namespace TrackMixerv2
         {
             MixedMediaPlayer.PlaylistConfig.SubfolderOnly = PlaylistSubfolderToggle.IsChecked.GetValueOrDefault();
             PrewarmPlaylistIndex(MixedMediaPlayer.PlaylistConfig, path);
+            RefreshPlaylist();
+        }
+
+        private void PlaylistConfig_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => RefreshPlaylist();
+
+        private async void RefreshPlaylist()
+        {
+            int refresh = ++_playlistRefresh;
+            // Dragging the rating slider or skipping quickly asks for many refreshes in a row.
+            await Task.Delay(150);
+            if (refresh != _playlistRefresh)
+                return;
+
+            PlaylistConfig config = MixedMediaPlayer.PlaylistConfig;
+            string current = path;
+            IReadOnlyList<string> nearby = [];
+            try
+            {
+                nearby = await Task.Run(() => GetNearbyTracks(config, current, PlaylistRowCount));
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"Loading the playlist failed: {ex}");
+            }
+            if (refresh != _playlistRefresh)
+                return;
+
+            PlaylistItems.ItemsSource = nearby
+                .Select(clip => new PlaylistRow(clip, Helper.GetTitleFromPath(clip), IsCurrentClip(clip)))
+                .ToList();
+            PlaylistCard.Visibility = nearby.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private bool IsCurrentClip(string clip) => string.Equals(clip, path, StringComparison.OrdinalIgnoreCase);
+
+        private void PlaylistRow_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button { Tag: string clip } && !IsCurrentClip(clip))
+                OpenNewMedia(clip);
         }
 
         private void PlaylistFilterTimeUnit_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -834,6 +881,7 @@ namespace TrackMixerv2
             LoadMetadata(openingPath);
             ClearVolumeControls();
             VideoTitle.Text = Helper.GetTitleFromPath(openingPath);
+            RefreshPlaylist();
             tabViewItem ??= Parent as TabViewItem;
             if (tabViewItem != null)
                 tabViewItem.Header = VideoTitle.Text;
@@ -1108,6 +1156,8 @@ namespace TrackMixerv2
             MixedMediaPlayer.MediaOpening -= MixedMediaPlayer_MediaOpening;
             MixedMediaPlayer.MediaLoaded -= MixedMediaPlayer_MediaLoaded;
             MixedMediaPlayer.PlaybackStateChanged -= MixedMediaPlayer_PlaybackStateChanged;
+            MixedMediaPlayer.PlaylistConfig.PropertyChanged -= PlaylistConfig_PropertyChanged;
+            _playlistRefresh++;
             for (int i = 0; i < VolumeSliders.Count && i < VolumeSliderChangedHandlers.Count; i++)
                 VolumeSliders[i].ValueChanged -= VolumeSliderChangedHandlers[i];
             for (int i = 0; i < FlyoutVolumeSliders.Count && i < FlyoutVolumeSliderChangedHandlers.Count; i++)
@@ -1168,6 +1218,8 @@ namespace TrackMixerv2
                 path = this.path;
 
             TrackMetadataStore.UpdateEntry(AppState.TRACK_METADATA, path, rating, CachedSliderValues);
+            if (MixedMediaPlayer.PlaylistConfig.PlaylistMode == PlaylistMode.Rating)
+                RefreshPlaylist();
             try
             {
                 await TrackMetadataStore.PersistAsync(AppState.TRACK_METADATA, AppState.TrackMetadataJson);
@@ -1569,6 +1621,7 @@ namespace TrackMixerv2
             }
             finally
             {
+                RefreshPlaylist();
                 ResumeMediaIfWasPlaying(wasPlaying);
             }
         }

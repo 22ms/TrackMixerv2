@@ -451,29 +451,72 @@
                     </Grid>
                 </Border>
 
-                <Border Grid.Row="2"
-                        VerticalAlignment="Top"
-                        Padding="0"
-                        BorderBrush="{ThemeResource DividerStrokeColorDefault}"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Background="{ThemeResource LayerFillColorAltBrush}">
-                    <Grid>
-                        <ScrollViewer>
-                            <Grid x:Name="KeybindListGrid"/>
-                        </ScrollViewer>
-                        <TextBox x:Name="KeybindRecordingCapture"
-                                 Width="1"
-                                 Height="1"
-                                 Opacity="0"
-                                 IsReadOnly="True"
-                                 IsTabStop="False"
-                                 IsHitTestVisible="False"
-                                 BorderThickness="0"
-                                 Padding="0"
-                                 AutomationProperties.AccessibilityView="Raw"/>
-                    </Grid>
-                </Border>
+                <Grid Grid.Row="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Border x:Name="PlaylistCard"
+                            Visibility="Collapsed"
+                            Margin="0,0,0,14"
+                            Padding="4"
+                            BorderBrush="{ThemeResource DividerStrokeColorDefault}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Background="{ThemeResource LayerFillColorAltBrush}">
+                        <ItemsControl x:Name="PlaylistItems" IsTabStop="False" AutomationProperties.AutomationId="PlaylistItems">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:PlaylistRow">
+                                    <Button Tag="{x:Bind Path}"
+                                            Click="PlaylistRow_Click"
+                                            IsTabStop="False"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Padding="6"
+                                            AutomationProperties.Name="{x:Bind Title}"
+                                            ToolTipService.ToolTip="{x:Bind Path}">
+                                        <Grid>
+                                            <Border Width="3"
+                                                    HorizontalAlignment="Left"
+                                                    Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                                    Visibility="{x:Bind IsCurrent}"/>
+                                            <TextBlock Text="{x:Bind Title}"
+                                                       Margin="10,0,0,0"
+                                                       FontSize="12"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+
+                    <Border Grid.Row="1"
+                            VerticalAlignment="Top"
+                            Padding="0"
+                            BorderBrush="{ThemeResource DividerStrokeColorDefault}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Background="{ThemeResource LayerFillColorAltBrush}">
+                        <Grid>
+                            <ScrollViewer>
+                                <Grid x:Name="KeybindListGrid"/>
+                            </ScrollViewer>
+                            <TextBox x:Name="KeybindRecordingCapture"
+                                     Width="1"
+                                     Height="1"
+                                     Opacity="0"
+                                     IsReadOnly="True"
+                                     IsTabStop="False"
+                                     IsHitTestVisible="False"
+                                     BorderThickness="0"
+                                     Padding="0"
+                                     AutomationProperties.AccessibilityView="Raw"/>
+                        </Grid>
+                    </Border>
+                </Grid>
             </Grid>
         </Border>
 
