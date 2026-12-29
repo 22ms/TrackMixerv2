@@ -85,8 +85,8 @@ namespace TrackMixerv2
             _transportCommandsRoot = GetTemplateChild("TransportCommandsRoot") as Grid;
             if (_transportCommandsRoot != null && FullscreenMixerToolsHost != null)
             {
-                _transportCommandsRoot.SizeChanged += (_, __) => HideMixerToolsIfTooWide();
-                FullscreenMixerToolsHost.SizeChanged += (_, __) => HideMixerToolsIfTooWide();
+                _transportCommandsRoot.SizeChanged += (_, __) => PlaceMixerTools();
+                FullscreenMixerToolsHost.SizeChanged += (_, __) => PlaceMixerTools();
             }
             FullScreenSymbol = GetTemplateChild("FullScreenSymbol") as FontIcon;
             AutoplayForwardOption = GetTemplateChild("AutoplayForwardOption") as RadioMenuFlyoutItem;
@@ -101,13 +101,12 @@ namespace TrackMixerv2
             EnsureCustomPlaybackRateFlyout();
         }
 
-        /// <summary>The tools share a row with the centered previous/play/next buttons and must not cover them.</summary>
-        private void HideMixerToolsIfTooWide()
+        /// <summary>The tools go left of the previous button, or below the buttons when they would cover them.</summary>
+        private void PlaceMixerTools()
         {
-            double centerButtonsHalf = PlayPauseButton.ActualWidth * 1.5;
-            bool fits = FullscreenMixerToolsHost.ActualWidth <= _transportCommandsRoot.ActualWidth / 2 - centerButtonsHalf;
-            FullscreenMixerToolsHost.Opacity = fits ? 1 : 0;
-            FullscreenMixerToolsHost.IsHitTestVisible = fits;
+            double rightOfPlay = _transportCommandsRoot.ColumnDefinitions[2].ActualWidth;
+            double free = _transportCommandsRoot.ActualWidth - rightOfPlay - PlayPauseButton.ActualWidth * 2;
+            Grid.SetRow(FullscreenMixerToolsHost, FullscreenMixerToolsHost.ActualWidth <= free ? 0 : 1);
         }
 
         public void SetPlaying(bool playing)

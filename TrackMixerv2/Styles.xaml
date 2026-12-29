@@ -525,13 +525,18 @@
                                         Grid.Row="2"
                                         HorizontalAlignment="Stretch">
                                     <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
                                     <Grid x:Name="TransportCommandsRoot"
                                           Margin="0,3"
                                           VerticalAlignment="Center">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
+                                            <!-- Room for its seven buttons: in a narrow bar play moves off center instead of cutting them off. -->
+                                            <ColumnDefinition Width="*" MinWidth="280" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0"
                                                     Orientation="Horizontal"

@@ -65,6 +65,7 @@ namespace TrackMixerv2
         private readonly List<double> _editingTransportRates = new();
         private bool _deleteFlyoutWasPlaying;
         private const int PlaylistRowCount = 5;
+        private const double MinimumWidthForSidePanel = 780;
         private int _playlistRefresh;
         private List<PlaylistRow> _playlistRows = [];
         private ExportForm? _exportForm;
@@ -86,6 +87,7 @@ namespace TrackMixerv2
             MixedMediaPlayer.ControlBarSizeChanged += MixedMediaPlayer_ControlBarSizeChanged;
             MixedMediaPlayer.MediaOpening += MixedMediaPlayer_MediaOpening;
             MixedMediaPlayer.MediaLoaded += MixedMediaPlayer_MediaLoaded;
+            MixedMediaPlayer.MediaUnavailable += MixedMediaPlayer_MediaUnavailable;
             MixedMediaPlayer.PlaybackStateChanged += MixedMediaPlayer_PlaybackStateChanged;
             MixedMediaPlayer.PlaylistConfig.PropertyChanged += PlaylistConfig_PropertyChanged;
             ratingValueChangedToken = RatingSlider.RegisterPropertyChangedCallback(RangeBase.ValueProperty, OnRatingValueChanged);
@@ -101,6 +103,11 @@ namespace TrackMixerv2
             MainWindow.Exports.Changed += Exports_Changed;
             UpdateExportDisplay();
             Loaded += MixerPage_Loaded;
+            SizeChanged += (_, _) =>
+            {
+                if (MixedMediaPlayer != null)
+                    ApplySidePanelState();
+            };
             Unloaded += MixerPage_Unloaded;
             KeybindRecordingCapture.PreviewKeyDown += KeybindRecordingCapture_PreviewKeyDown;
             KeybindRecordingCapture.PreviewKeyUp += KeybindRecordingCapture_PreviewKeyUp;
@@ -478,11 +485,12 @@ namespace TrackMixerv2
         // Other tabs pick up a changed setting when they are shown, through MixerPage_Loaded.
         private void ApplySidePanelState()
         {
-            bool collapsed = LocalSettingsStore.GetBool(LocalSettingsStore.Keys.SidePanelCollapsed);
+            bool fits = ActualWidth == 0 || ActualWidth >= MinimumWidthForSidePanel;
+            bool collapsed = !fits || LocalSettingsStore.GetBool(LocalSettingsStore.Keys.SidePanelCollapsed);
             if (collapsed)
                 CancelKeybindRecording();
             SidePanel.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
-            MixedMediaPlayer.SetSidePanelWidth(collapsed ? 0 : SidePanel.Width);
+            MixedMediaPlayer.SetSidePanelWidth(collapsed ? 0 : SidePanel.Width, fits);
             SetTransportToolsVisible(_isFullScreen || collapsed);
             HostExportForm();
         }
@@ -914,7 +922,7 @@ namespace TrackMixerv2
         {
             path = openingPath;
             LoadMetadata(openingPath);
-            ClearVolumeControls();
+            DetachVolumeControls();
             VideoTitle.Text = Helper.GetTitleFromPath(openingPath);
             RefreshPlaylist();
             if (IsExportFormOpen)
@@ -928,6 +936,7 @@ namespace TrackMixerv2
         // Runs before playback starts, so every track begins at its saved volume.
         private void MixedMediaPlayer_MediaLoaded(object? sender, MixedMediaPlayer.MediaLoadedEventArgs args)
         {
+            ClearVolumeRows();
             // The length is known from here on.
             if (IsExportFormOpen)
                 _exportForm!.Validate();
@@ -986,10 +995,13 @@ namespace TrackMixerv2
             _ = SaveMetadata();
         }
 
-        private void ClearVolumeControls()
+        // The old rows stay on screen without effect until the next clip's rows replace them;
+        // removing them right away made the panel collapse and grow back on every open.
+        private void DetachVolumeControls()
         {
-            VolumeControlGrid.Children.Clear();
-            VolumeControlGrid.RowDefinitions.Clear();
+            VolumeControlGrid.IsHitTestVisible = false;
+            if (MixedMediaPlayer.customMixedMediaPlayerControl?.TrackVolumeFlyoutContent is { } flyoutContent)
+                flyoutContent.IsHitTestVisible = false;
             for (int i = 0; i < VolumeSliders.Count && i < VolumeSliderChangedHandlers.Count; i++)
                 VolumeSliders[i].ValueChanged -= VolumeSliderChangedHandlers[i];
             for (int i = 0; i < FlyoutVolumeSliders.Count && i < FlyoutVolumeSliderChangedHandlers.Count; i++)
@@ -999,8 +1011,21 @@ namespace TrackMixerv2
             VolumeSliderChangedHandlers.Clear();
             FlyoutVolumeSliders.Clear();
             FlyoutVolumeSliderChangedHandlers.Clear();
-            MixedMediaPlayer.customMixedMediaPlayerControl?.TrackVolumeFlyoutContent?.Children.Clear();
         }
+
+        private void ClearVolumeRows()
+        {
+            VolumeControlGrid.Children.Clear();
+            VolumeControlGrid.RowDefinitions.Clear();
+            VolumeControlGrid.IsHitTestVisible = true;
+            if (MixedMediaPlayer.customMixedMediaPlayerControl?.TrackVolumeFlyoutContent is { } flyoutContent)
+            {
+                flyoutContent.Children.Clear();
+                flyoutContent.IsHitTestVisible = true;
+            }
+        }
+
+        private void MixedMediaPlayer_MediaUnavailable(object? sender, EventArgs e) => ClearVolumeRows();
 
         private static Slider CreateVolumeSlider(int trackIndex, Thickness margin, string automationId, string accessibleName)
         {
@@ -1196,6 +1221,7 @@ namespace TrackMixerv2
             MixedMediaPlayer.ControlBarSizeChanged -= MixedMediaPlayer_ControlBarSizeChanged;
             MixedMediaPlayer.MediaOpening -= MixedMediaPlayer_MediaOpening;
             MixedMediaPlayer.MediaLoaded -= MixedMediaPlayer_MediaLoaded;
+            MixedMediaPlayer.MediaUnavailable -= MixedMediaPlayer_MediaUnavailable;
             MixedMediaPlayer.PlaybackStateChanged -= MixedMediaPlayer_PlaybackStateChanged;
             MixedMediaPlayer.PlaylistConfig.PropertyChanged -= PlaylistConfig_PropertyChanged;
             _playlistRefresh++;
@@ -1367,6 +1393,8 @@ namespace TrackMixerv2
             MixedMediaPlayer.HoldAutoplay = true;
             _exportForm.Load(path);
             HostExportForm();
+            SidePanelScroller.UpdateLayout();
+            _exportForm.StartBringIntoView();
         }
 
         internal void CloseExportForm()

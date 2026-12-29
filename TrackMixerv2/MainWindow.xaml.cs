@@ -41,8 +41,7 @@ namespace TrackMixerv2
         {
             Instance = this;
             InitializeComponent();
-            if (UiTestBootstrap.IsEnabled)
-                Title = "Track Mixer UI Test";
+            Title = UiTestBootstrap.IsEnabled ? "Track Mixer UI Test" : "Track Mixer";
             AppPaths.EnsureDataDirectory();
             CleanupTemporaryFiles();
             AppState.TRACK_METADATA = TrackMetadataStore.Load(AppState.TrackMetadataJson);
@@ -273,6 +272,10 @@ namespace TrackMixerv2
             titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0x10, ink, ink, ink);
         }
 
+        // 800x600 pixels at 150% scaling.
+        private const double MinimumWidth = 533;
+        private const double MinimumHeight = 400;
+
         private bool _applyingTitleBar;
         private double _lastCaptionPadding = double.NaN;
 
@@ -292,6 +295,12 @@ namespace TrackMixerv2
                 double scale = xamlRoot.RasterizationScale;
                 if (scale <= 0 || double.IsNaN(scale) || double.IsInfinity(scale))
                     scale = 1.0;
+
+                if (AppWindow.Presenter is OverlappedPresenter presenter)
+                {
+                    presenter.PreferredMinimumWidth = (int)Math.Ceiling(MinimumWidth * scale);
+                    presenter.PreferredMinimumHeight = (int)Math.Ceiling(MinimumHeight * scale);
+                }
 
                 int rightInset = AppWindow.TitleBar.RightInset;
                 if (rightInset < 0)

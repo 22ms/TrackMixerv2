@@ -61,6 +61,9 @@ namespace TrackMixerv2
         /// </summary>
         public event EventHandler<MediaLoadedEventArgs>? MediaLoaded;
 
+        /// <summary>An open ended without a clip to play; MediaLoaded will not follow.</summary>
+        public event EventHandler? MediaUnavailable;
+
         public event EventHandler? PlaybackStateChanged;
         public event EventHandler? FullScreenToggleRequested;
         public event EventHandler? SidePanelToggleRequested;
@@ -100,6 +103,7 @@ namespace TrackMixerv2
             _progressTimer.Interval = TimeSpan.FromMilliseconds(200);
             _progressTimer.Tick += (_, _) => UpdateTransport();
             PlaylistConfig.PropertyChanged += PlaylistConfig_PropertyChanged;
+            SizeChanged += (_, _) => UpdatePlacement();
             MainMediaPlayer.DragStarting += MainMediaPlayer_DragStarting;
             customMixedMediaPlayerControl.Loaded += (_, _) => HookControlEvents();
             if (UiTestBootstrap.IsEnabled)
@@ -153,6 +157,9 @@ namespace TrackMixerv2
             {
                 Trace.WriteLine($"Opening '{filePath}' failed: {ex}");
             }
+
+            if (generation == _openGeneration && _timeline == null)
+                MediaUnavailable?.Invoke(this, EventArgs.Empty);
         }
 
         private async Task OpenMediaCoreAsync(string filePath, int generation)
@@ -869,12 +876,16 @@ namespace TrackMixerv2
         private bool IsControlBarOverlay => _isFullScreen || !_controlBarPinned;
 
         /// <summary>Space on the right that the video leaves free in windowed mode.</summary>
-        public void SetSidePanelWidth(double width)
+        /// <param name="fits">False while the window is too narrow for the panel.</param>
+        public void SetSidePanelWidth(double width, bool fits)
         {
             _sidePanelWidth = width;
             UpdatePlacement();
             if (customMixedMediaPlayerControl.SidePanelButton != null)
+            {
+                customMixedMediaPlayerControl.SidePanelButton.IsEnabled = fits;
                 ToolTipService.SetToolTip(customMixedMediaPlayerControl.SidePanelButton, width > 0 ? "Hide panel" : "Show panel");
+            }
         }
 
         /// <summary>Pinned, the control bar sits below the video; unpinned, it overlays the video and auto-hides.</summary>
@@ -894,7 +905,9 @@ namespace TrackMixerv2
             MainMediaPlayer.Padding = new Thickness(0, 0, right, DockedControlBarHeight);
             if (customMixedMediaPlayerControl.ControlBar != null)
                 customMixedMediaPlayerControl.ControlBar.Margin = new Thickness(0, 0, right, 0);
-            ExportFormHost.Margin = new Thickness(8, 0, 0, 8 + (customMixedMediaPlayerControl.ControlBar?.ActualHeight ?? 0));
+            double barHeight = customMixedMediaPlayerControl.ControlBar?.ActualHeight ?? 0;
+            ExportFormHost.Margin = new Thickness(8, 0, 0, 8 + barHeight);
+            ExportFormHost.MaxHeight = Math.Max(0, ActualHeight - barHeight - 16);
         }
 
         private void ApplyControlBarMode()
