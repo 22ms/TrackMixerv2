@@ -55,6 +55,7 @@ namespace TrackMixerv2
             RootGrid.ActualThemeChanged += (_, _) => ApplyCaptionButtonColors();
             ApplyCaptionButtonColors();
             this.Closed += MainWindow_Closed;
+            AppWindow.Closing += AppWindow_Closing;
 
             CustomDragRegion.Loaded += TitleBarDragRegion_Loaded;
             CustomDragRegion.SizeChanged += TitleBarDragRegion_SizeChanged;
@@ -76,6 +77,8 @@ namespace TrackMixerv2
                 MainWindowActivated =
                     args.WindowActivationState == WindowActivationState.CodeActivated ||
                     args.WindowActivationState == WindowActivationState.PointerActivated;
+                if (MainWindowActivated)
+                    ActiveMixerPage?.LookForNewClips();
             };
 
             KeybindApplicator.ApplyToMainWindow(this);
@@ -144,6 +147,43 @@ namespace TrackMixerv2
         private void TabViewItem_IsEnabledChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
             SaveRecentVideos();
+        }
+
+        private bool _askingToClose;
+
+        private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
+        {
+            int exports = Exports.PendingCount;
+            if (exports == 0)
+                return;
+
+            args.Cancel = true;
+            if (sender.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+                presenter.Restore();
+            if (_askingToClose)
+                return;
+
+            _askingToClose = true;
+            try
+            {
+                // Dialogs queue, so an open one would hide the question.
+                ContentDialogPresenter.HideCurrent();
+                ContentDialogResult result = await ContentDialogPresenter.ShowAsync(new ContentDialog
+                {
+                    Title = exports == 1 ? "An export isn't finished" : $"{exports} exports aren't finished",
+                    Content = exports == 1 ? "Closing Track Mixer cancels it." : "Closing Track Mixer cancels them.",
+                    PrimaryButtonText = "Close anyway",
+                    CloseButtonText = "Keep exporting",
+                    DefaultButton = ContentDialogButton.Close,
+                    XamlRoot = Content.XamlRoot,
+                });
+                if (result == ContentDialogResult.Primary)
+                    Close();
+            }
+            finally
+            {
+                _askingToClose = false;
+            }
         }
 
         private void MainWindow_Closed(object sender, WindowEventArgs args)
@@ -889,6 +929,7 @@ namespace TrackMixerv2
 
             Exports.Add(new ExportJob(
                 Helper.GetTitleFromPath(inputPath),
+                inputPath,
                 outputPath,
                 clipboardOnly,
                 (job, cancellation) => RunExportAsync(job, conversion, durationSeconds, cancellation)));

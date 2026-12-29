@@ -75,7 +75,7 @@ public sealed partial class ExportForm : UserControl
         ShowError(TrimError, trimError);
         ShowError(SizeError, sizeError);
         ShowError(PathError, pathError);
-        CopyButton.IsEnabled = !_submitting && trimError == null && sizeError == null;
+        CopyButton.IsEnabled = _page.CanStartExport && !_submitting && trimError == null && sizeError == null;
         SaveButton.IsEnabled = CopyButton.IsEnabled && pathError == null;
     }
 
@@ -83,7 +83,7 @@ public sealed partial class ExportForm : UserControl
 
     private static bool IsQueued(string path) =>
         MainWindow.Exports.Jobs.Any(job =>
-            job.State is ExportState.Waiting or ExportState.Running
+            job.IsPending
             && string.Equals(job.OutputPath, path, StringComparison.OrdinalIgnoreCase));
 
     private static void ShowError(TextBlock block, string? error)

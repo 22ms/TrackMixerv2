@@ -13,6 +13,7 @@ public enum ExportState
 
 public sealed class ExportJob(
     string title,
+    string sourcePath,
     string outputPath,
     bool clipboardOnly,
     Func<ExportJob, CancellationToken, Task> export) : INotifyPropertyChanged
@@ -20,17 +21,19 @@ public sealed class ExportJob(
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public string Title { get; } = title;
+    public string SourcePath { get; } = sourcePath;
     public string OutputPath { get; } = outputPath;
     public bool ClipboardOnly { get; } = clipboardOnly;
     public ExportState State { get; private set; }
     public double Percent { get; private set; }
     public string Error { get; private set; } = "";
 
+    public bool IsPending => State is ExportState.Waiting or ExportState.Running;
     public bool IsRunning => State == ExportState.Running;
     public bool IsFailed => State == ExportState.Failed;
     public bool CanCopy => State == ExportState.Done;
     public bool CanShowInFolder => State == ExportState.Done && !ClipboardOnly;
-    public string RemoveLabel => State is ExportState.Waiting or ExportState.Running ? "Cancel export" : "Dismiss";
+    public string RemoveLabel => IsPending ? "Cancel export" : "Dismiss";
 
     public string Status => State switch
     {
@@ -73,6 +76,12 @@ public sealed class ExportQueue
     public ObservableCollection<ExportJob> Jobs { get; } = [];
 
     public ExportJob? Running => Jobs.FirstOrDefault(job => job.IsRunning);
+
+    public int PendingCount => Jobs.Count(job => job.IsPending);
+
+    /// <summary>A waiting or running export still needs this clip.</summary>
+    public bool IsExporting(string clip) =>
+        Jobs.Any(job => job.IsPending && string.Equals(job.SourcePath, clip, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>A job was added, removed, or changed its state or progress.</summary>
     public event EventHandler? Changed;

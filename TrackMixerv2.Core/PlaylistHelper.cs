@@ -98,6 +98,11 @@ public class PlaylistHelper
             if (!success) return null;
         }
 
+        return FindTrack(playlistConfig, currentFile, direction);
+    }
+
+    private static string? FindTrack(PlaylistConfig playlistConfig, string? currentFile, Direction direction)
+    {
         if (currentFile == null || playlistConfig == null) return null;
 
         IReadOnlyList<string> scope = ResolveScopeFolders(playlistConfig, currentFile);
@@ -141,6 +146,20 @@ public class PlaylistHelper
             return null;
 
         return PlaylistNavigation.FindExistingPathBackward(playlist, currentIndex - 1);
+    }
+
+    /// <summary>
+    /// Whether <see cref="GetTrack"/> leads anywhere. At the newest clip this looks for files
+    /// added since the last scan, so keep it off the UI thread.
+    /// </summary>
+    public static (bool Previous, bool Next) GetNeighbors(PlaylistConfig playlistConfig, string currentFile)
+    {
+        // Without a root folder, previous and next ask for one.
+        if (AppState.ROOT_FOLDERS is not { Count: > 0 })
+            return (!AppState.RootFolderPromptSuppressed, !AppState.RootFolderPromptSuppressed);
+
+        bool next = FindTrack(playlistConfig, currentFile, Direction.Next) != null;
+        return (FindTrack(playlistConfig, currentFile, Direction.Previous) != null, next);
     }
 
     public static TimeSpan TimeSpanFromUnitValue(TimeUnit unit, double value)

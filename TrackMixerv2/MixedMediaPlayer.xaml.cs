@@ -94,6 +94,7 @@ namespace TrackMixerv2
         private bool _isFullScreen;
         private double _sidePanelWidth;
         private bool _controlBarPinned = true;
+        private ControlAvailability _available = ControlAvailability.For(ClipState.Loading, false, true, true);
 
         public MixedMediaPlayer()
         {
@@ -617,6 +618,12 @@ namespace TrackMixerv2
                 PrewarmPlaylistIndex(PlaylistConfig, currentVideo);
         }
 
+        public void SetAvailability(ControlAvailability available)
+        {
+            _available = available;
+            customMixedMediaPlayerControl.SetAvailability(available);
+        }
+
         private void NotifyPlaybackState()
         {
             customMixedMediaPlayerControl?.SetPlaying(IsPlaying);
@@ -779,6 +786,7 @@ namespace TrackMixerv2
             UpdateAutoplayFlyoutSelection();
             control.SetPlaybackRateSelection(PlaybackRate);
             control.SetPlaying(IsPlaying);
+            control.SetAvailability(_available);
             UpdateTransport();
         }
 

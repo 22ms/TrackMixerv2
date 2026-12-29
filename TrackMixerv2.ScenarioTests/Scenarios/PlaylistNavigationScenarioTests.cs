@@ -30,6 +30,45 @@ public sealed class PlaylistNavigationScenarioTests : IDisposable
     }
 
     [Fact]
+    public void GetNeighbors_knows_the_ends_and_finds_clips_added_later()
+    {
+        var baseTime = DateTime.Now.AddDays(-2);
+        string first = _library.AddClip("first.mp4", baseTime);
+        string last = _library.AddClip("last.mp4", baseTime.AddMinutes(1));
+        var config = new PlaylistHelper.PlaylistConfig(PlaylistHelper.PlaylistMode.Chrono, TimeSpan.FromDays(30), subfolderOnly: false);
+
+        Assert.Equal((false, true), PlaylistHelper.GetNeighbors(config, first));
+        Assert.Equal((true, false), PlaylistHelper.GetNeighbors(config, last));
+
+        _library.AddClip("new.mp4", baseTime.AddMinutes(2));
+        Assert.Equal((true, true), PlaylistHelper.GetNeighbors(config, last));
+    }
+
+    [Fact]
+    public void GetNeighbors_leads_from_an_unrated_clip_to_the_best_rated_one()
+    {
+        string unrated = _library.AddClip("unrated.mp4", DateTime.Now.AddDays(-2));
+        string rated = _library.AddClip("rated.mp4", DateTime.Now.AddDays(-1));
+        TrackMetadataStore.UpdateEntry(AppState.TRACK_METADATA, rated, 50, []);
+        var config = new PlaylistHelper.PlaylistConfig(PlaylistHelper.PlaylistMode.Rating, TimeSpan.FromDays(30), subfolderOnly: false);
+
+        Assert.Equal((false, true), PlaylistHelper.GetNeighbors(config, unrated));
+        Assert.Equal((false, false), PlaylistHelper.GetNeighbors(config, rated));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GetNeighbors_without_a_root_folder_stay_available_to_ask_for_one(bool promptSuppressed)
+    {
+        string clip = _library.AddClip("clip.mp4", DateTime.Now.AddDays(-1));
+        AppState.ROOT_FOLDERS = [];
+        AppState.RootFolderPromptSuppressed = promptSuppressed;
+
+        Assert.Equal((!promptSuppressed, !promptSuppressed), PlaylistHelper.GetNeighbors(new(), clip));
+    }
+
+    [Fact]
     public async Task GetTrack_rebuilds_chrono_when_at_last_cached_clip_and_new_file_appears()
     {
         var baseTime = DateTime.Now.AddDays(-2);

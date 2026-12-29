@@ -32,6 +32,20 @@ public sealed class ExportQueueScenarioTests
     }
 
     [Fact]
+    public void A_clip_is_exporting_until_its_export_ends()
+    {
+        Add("first");
+        Add("second");
+        Assert.True(_queue.IsExporting("FIRST.mkv"));
+        Assert.True(_queue.IsExporting("second.mkv"));
+        Assert.Equal(2, _queue.PendingCount);
+
+        _running["first"].SetResult();
+        Assert.False(_queue.IsExporting("first.mkv"));
+        Assert.Equal(1, _queue.PendingCount);
+    }
+
+    [Fact]
     public void Cancelling_the_running_export_starts_the_next()
     {
         ExportJob first = Add("first");
@@ -92,7 +106,7 @@ public sealed class ExportQueueScenarioTests
 
     private ExportJob Add(string title)
     {
-        var job = new ExportJob(title, title + ".mp4", clipboardOnly: false, (_, cancellation) =>
+        var job = new ExportJob(title, title + ".mkv", title + ".mp4", clipboardOnly: false, (_, cancellation) =>
         {
             var export = _running[title] = new TaskCompletionSource();
             cancellation.Register(() => export.TrySetCanceled());

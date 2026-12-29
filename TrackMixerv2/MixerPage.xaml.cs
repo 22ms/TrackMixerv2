@@ -70,6 +70,9 @@ namespace TrackMixerv2
         private List<PlaylistRow> _playlistRows = [];
         private ExportForm? _exportForm;
         private Border? _exportFormHost;
+        private ClipState _clipState = ClipState.Loading;
+        private bool _hasPrevious = true;
+        private bool _hasNext = true;
         public string path;
         public MixerPage(string path)
         {
@@ -689,13 +692,20 @@ namespace TrackMixerv2
 
         private async void DeleteVideoConfirmation_Click(object sender, RoutedEventArgs e)
         {
-            _deleteConfirmed = true;
+            // An export of this clip can start from another tab while the question is open.
+            _deleteConfirmed = Available.Delete;
             DeleteConfirmationFlyout.Hide();
+            if (!_deleteConfirmed)
+                return;
 
             string deletedPath = path;
             if (string.IsNullOrWhiteSpace(deletedPath))
                 return;
 
+            SetClipState(ClipState.Deleting);
+            foreach (Slider slider in VolumeSliders.Concat(FlyoutVolumeSliders))
+                slider.IsEnabled = false;
+            DetachVolumeControls();
             try
             {
                 var config = MixedMediaPlayer.PlaylistConfig;
@@ -711,7 +721,7 @@ namespace TrackMixerv2
                 if (File.Exists(deletedPath) && !RecycleBin.TrySend(deletedPath))
                 {
                     // Cancelled or failed: keep the clip and its rating.
-                    OpenNewMedia(deletedPath);
+                    FinishDelete(deletedPath);
                     return;
                 }
 
@@ -719,18 +729,59 @@ namespace TrackMixerv2
                 TrackMetadataStore.RemoveEntry(AppState.TRACK_METADATA, deletedPath);
                 await TrackMetadataStore.PersistAsync(AppState.TRACK_METADATA, AppState.TrackMetadataJson);
 
-                if (!string.IsNullOrWhiteSpace(targetPath) && File.Exists(targetPath))
-                    OpenNewMedia(targetPath);
-                else
-                {
-                    CloseExportForm();
-                    RefreshPlaylist();
-                }
+                FinishDelete(targetPath);
             }
             catch (Exception ex)
             {
                 Trace.WriteLine($"Deleting '{deletedPath}' failed: {ex}");
+                FinishDelete(deletedPath);
             }
+        }
+
+        private void FinishDelete(string? nextClip)
+        {
+            // The tab was closed, or a clip was dropped on it in the meantime.
+            if (MixedMediaPlayer == null || _clipState != ClipState.Deleting)
+                return;
+
+            if (File.Exists(nextClip))
+                OpenNewMedia(nextClip);
+            else
+                ShowNoClip();
+        }
+
+        private void ShowNoClip()
+        {
+            SetClipState(ClipState.None);
+            ClearVolumeRows();
+            LoadMetadata();
+            CloseExportForm();
+            RefreshPlaylist();
+        }
+
+        private ControlAvailability Available =>
+            ControlAvailability.For(_clipState, MainWindow.Exports.IsExporting(path), _hasPrevious, _hasNext);
+
+        internal bool CanStartExport => Available.StartExport;
+
+        private void SetClipState(ClipState state)
+        {
+            _clipState = state;
+            UpdateControls();
+            if (IsExportFormOpen)
+                _exportForm!.Validate();
+        }
+
+        private void UpdateControls()
+        {
+            ControlAvailability available = Available;
+            MixedMediaPlayer.SetAvailability(available);
+            ExportButton.IsEnabled = available.Clip;
+            ExportFlyout.IsEnabled = available.Clip;
+            RatingSlider.IsEnabled = available.Clip;
+            DeleteVideoButton.IsEnabled = available.Delete;
+            OpenFileFlyout.IsEnabled = available.Open;
+            PlaylistItems.IsEnabled = available.Open;
         }
 
         private static async Task WaitUntilUnlockedAsync(string filePath)
@@ -776,6 +827,13 @@ namespace TrackMixerv2
 
         private void PlaylistConfig_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => RefreshPlaylist();
 
+        /// <summary>Clips recorded while another app was in front make next available again.</summary>
+        internal void LookForNewClips()
+        {
+            if (!_hasNext)
+                RefreshPlaylist();
+        }
+
         private async void RefreshPlaylist()
         {
             int refresh = ++_playlistRefresh;
@@ -787,9 +845,11 @@ namespace TrackMixerv2
             PlaylistConfig config = MixedMediaPlayer.PlaylistConfig;
             string current = path;
             IReadOnlyList<string> nearby = [];
+            var neighbors = (Previous: true, Next: true);
             try
             {
-                nearby = await Task.Run(() => GetNearbyTracks(config, current, PlaylistRowCount));
+                (neighbors, nearby) = await Task.Run(() =>
+                    (GetNeighbors(config, current), GetNearbyTracks(config, current, PlaylistRowCount)));
             }
             catch (Exception ex)
             {
@@ -798,16 +858,20 @@ namespace TrackMixerv2
             if (refresh != _playlistRefresh)
                 return;
 
+            (_hasPrevious, _hasNext) = neighbors;
+            UpdateControls();
+
             // Clips that stay in the list keep their image, so moving through it does not flicker.
             var thumbnails = _playlistRows.ToDictionary(row => row.Path, row => row.Thumbnail, StringComparer.OrdinalIgnoreCase);
-            _playlistRows = nearby
+            List<PlaylistRow> rows = nearby
                 .Select(clip => new PlaylistRow(
                     clip,
                     Helper.GetTitleFromPath(clip),
                     IsCurrentClip(clip),
                     thumbnails.GetValueOrDefault(clip) ?? LoadThumbnail(clip)))
                 .ToList();
-            PlaylistItems.ItemsSource = _playlistRows;
+            if (!rows.SequenceEqual(_playlistRows))
+                PlaylistItems.ItemsSource = _playlistRows = rows;
             PlaylistEmptyText.Text = nearby.Count > 0 ? "" : DescribeEmptyPlaylist();
             PlaylistEmptyText.Visibility = nearby.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         }
@@ -921,6 +985,7 @@ namespace TrackMixerv2
         private void MixedMediaPlayer_MediaOpening(object? sender, string openingPath)
         {
             path = openingPath;
+            SetClipState(ClipState.Loading);
             LoadMetadata(openingPath);
             DetachVolumeControls();
             VideoTitle.Text = Helper.GetTitleFromPath(openingPath);
@@ -938,8 +1003,7 @@ namespace TrackMixerv2
         {
             ClearVolumeRows();
             // The length is known from here on.
-            if (IsExportFormOpen)
-                _exportForm!.Validate();
+            SetClipState(ClipState.Ready);
 
             var flyoutContent = MixedMediaPlayer.customMixedMediaPlayerControl?.TrackVolumeFlyoutContent;
 
@@ -1025,7 +1089,17 @@ namespace TrackMixerv2
             }
         }
 
-        private void MixedMediaPlayer_MediaUnavailable(object? sender, EventArgs e) => ClearVolumeRows();
+        private void MixedMediaPlayer_MediaUnavailable(object? sender, EventArgs e)
+        {
+            if (MixedMediaPlayer.CurrentVideo == null)
+            {
+                ShowNoClip();
+                return;
+            }
+
+            ClearVolumeRows();
+            SetClipState(ClipState.Unplayable);
+        }
 
         private static Slider CreateVolumeSlider(int trackIndex, Thickness margin, string automationId, string accessibleName)
         {
@@ -1184,10 +1258,9 @@ namespace TrackMixerv2
             syncingVolumeSliders = false;
         }
 
-        public double[] GetVolumeLevels()
-        {
-            return VolumeSliders.Select(slider => VolumeScale.ToVolume(slider.Value)).ToArray();
-        }
+        // Not from the sliders: a clip that can't be played has none, but can still be exported.
+        public double[] GetVolumeLevels() => CachedSliderValues.ToArray();
+
         public string GetCurrentPath()
         {
             return path;
@@ -1433,6 +1506,7 @@ namespace TrackMixerv2
 
         private void UpdateExportDisplay()
         {
+            UpdateControls();
             ExportCard.Visibility = MainWindow.Exports.Jobs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             // The card is hidden along with the side panel, so the small button takes over.

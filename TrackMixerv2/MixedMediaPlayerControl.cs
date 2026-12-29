@@ -33,6 +33,7 @@ namespace TrackMixerv2
         public StackPanel FullscreenMixerToolsLeadingHost;
         public StackPanel FullscreenMixerToolsTrailingHost;
         public AppBarButton SpeedSelectButton;
+        private AppBarButton _trackVolumeButton, _autoplayButton;
         public AppBarButton FullScreenButton;
         public AppBarButton SidePanelButton;
         public AppBarButton PinControlBarButton;
@@ -70,6 +71,8 @@ namespace TrackMixerv2
             TimeRemaining = GetTemplateChild("TransportTimeRemaining") as TextBlock;
             NextTrackButton = GetTemplateChild("NextTrackButton") as Button;
             PreviousTrackButton = GetTemplateChild("PreviousTrackButton") as Button;
+            _trackVolumeButton = GetTemplateChild("TrackVolumeButton") as AppBarButton;
+            _autoplayButton = GetTemplateChild("AutoplayButton") as AppBarButton;
             TrackVolumeFlyoutContent = GetTemplateChild("TrackVolumeFlyoutContent") as StackPanel;
             FullscreenMixerToolsHost = GetTemplateChild("FullscreenMixerToolsHost") as StackPanel;
             FullscreenMixerToolsLeadingHost = GetTemplateChild("FullscreenMixerToolsLeadingHost") as StackPanel;
@@ -107,6 +110,23 @@ namespace TrackMixerv2
             double rightOfPlay = _transportCommandsRoot.ColumnDefinitions[2].ActualWidth;
             double free = _transportCommandsRoot.ActualWidth - rightOfPlay - PlayPauseButton.ActualWidth * 2;
             Grid.SetRow(FullscreenMixerToolsHost, FullscreenMixerToolsHost.ActualWidth <= free ? 0 : 1);
+        }
+
+        public void SetAvailability(ControlAvailability available)
+        {
+            Enable(available.Playback, PlayPauseButton, PlayPauseButtonOnLeft, ProgressSlider, SpeedSelectButton, _trackVolumeButton);
+            Enable(available.Clip, _autoplayButton);
+            Enable(available.Previous, PreviousTrackButton);
+            Enable(available.Next, NextTrackButton);
+
+            static void Enable(bool enabled, params Control[] controls)
+            {
+                foreach (Control control in controls)
+                {
+                    if (control != null)
+                        control.IsEnabled = enabled;
+                }
+            }
         }
 
         public void SetPlaying(bool playing)
@@ -147,8 +167,6 @@ namespace TrackMixerv2
 
             if (_transportRates.Count == 0)
                 RebuildPlaybackRateFlyout();
-            else
-                SpeedSelectButton.IsEnabled = true;
         }
 
         public void RebuildPlaybackRateFlyout(double? currentRate = null)
@@ -172,8 +190,6 @@ namespace TrackMixerv2
 
             if (_speedSelectFlyoutContent != null)
                 _speedSelectFlyoutContent.MinWidth = Math.Max(280, _transportRates.Count * 32);
-
-            SpeedSelectButton.IsEnabled = _transportRates.Count > 0;
 
             _syncingPlaybackRateSlider = true;
             try
