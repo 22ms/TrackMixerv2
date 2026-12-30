@@ -23,7 +23,7 @@ public sealed class RootFolderScenarioTests : IDisposable
     [Fact]
     public void Clip_in_similar_folder_name_does_not_attach_to_wrong_root()
     {
-        string clipPath = Path.Combine(AppState.ROOT_FOLDERS[1], "clip.mp4");
+        string clipPath = Path.Combine(AppState.ROOT_FOLDERS![1], "clip.mp4");
         File.WriteAllText(clipPath, "scenario-test-clip");
 
         Assert.Equal(AppState.ROOT_FOLDERS[1], AppState.RootFoldersContainFile(clipPath));
@@ -33,7 +33,7 @@ public sealed class RootFolderScenarioTests : IDisposable
     [Fact]
     public void Clip_in_nested_subfolder_still_matches_configured_root()
     {
-        string nested = Path.Combine(AppState.ROOT_FOLDERS[0], "NVIDIA", "Desktop", "clip.mp4");
+        string nested = Path.Combine(AppState.ROOT_FOLDERS![0], "NVIDIA", "Desktop", "clip.mp4");
         Directory.CreateDirectory(Path.GetDirectoryName(nested)!);
         File.WriteAllText(nested, "scenario-test-clip");
 

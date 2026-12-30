@@ -133,7 +133,7 @@ public sealed class TrackMixerAppSession : IDisposable
         if (videoTitle.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
             return true;
 
-        string description = videoTitle.Properties.FullDescription.ValueOrDefault;
+        string? description = videoTitle.Properties.FullDescription.ValueOrDefault;
         if (!string.IsNullOrEmpty(description) &&
             description.Contains(text, StringComparison.OrdinalIgnoreCase))
             return true;

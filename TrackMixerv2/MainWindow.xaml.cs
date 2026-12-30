@@ -25,19 +25,19 @@ namespace TrackMixerv2
     public sealed partial class MainWindow : Window
     {
         private DispatcherQueue dispatcherQueue;
-        private string[] launchFiles = null;
+        private string[]? launchFiles;
         public static bool MainWindowActivated;
-        public static MainWindow Instance;
+        public static MainWindow Instance = null!;
         internal static ExportQueue Exports { get; } = new();
-        private MixedMediaPlayer _fullScreenPlayer;
-        private FrameworkElement _fullScreenPlayerHost;
-        private MixerPage _fullScreenMixerPage;
+        private MixedMediaPlayer? _fullScreenPlayer;
+        private FrameworkElement? _fullScreenPlayerHost;
+        private MixerPage? _fullScreenMixerPage;
         public bool IsPlayerFullScreen { get; private set; }
 
         internal MixerPage? ActiveMixerPage =>
             TabView.SelectedItem is TabViewItem { Content: MixerPage page } ? page : null;
 
-        public MainWindow(string[] files)
+        public MainWindow(string[]? files)
         {
             Instance = this;
             InitializeComponent();
@@ -250,7 +250,7 @@ namespace TrackMixerv2
             UpdateEmptyStateVisibility();
         }
 
-        private MixerPage FindMixerPageForPlayer(MixedMediaPlayer player)
+        private MixerPage? FindMixerPageForPlayer(MixedMediaPlayer player)
         {
             foreach (object item in TabView.TabItems)
             {
@@ -529,7 +529,7 @@ namespace TrackMixerv2
 
         internal void CloseTabItem(TabViewItem tab) => CloseTab(tab);
 
-        private void CloseTab(TabViewItem tab)
+        private void CloseTab(TabViewItem? tab)
         {
             if (tab == null)
                 return;
@@ -597,7 +597,7 @@ namespace TrackMixerv2
             IReadOnlyList<StorageFile> files = await openPicker.PickMultipleFilesAsync();
             return files;
         }
-        async Task<string> PickFolderDialog()
+        async Task<string?> PickFolderDialog()
         {
             var folderPicker = new FolderPicker();
             folderPicker.SettingsIdentifier = "TrackPicker";

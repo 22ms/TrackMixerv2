@@ -22,7 +22,7 @@ namespace TrackMixerv2
     public sealed partial class MixerPage : Page
     {
         Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue;
-        TabViewItem tabViewItem;
+        TabViewItem? tabViewItem;
         bool initialLoaded = false;
         private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _holdKeyTimer;
         private readonly HoldChordTracker _boostHold = new();
@@ -401,11 +401,7 @@ namespace TrackMixerv2
 
         private void ApplyTransportPlaybackRates()
         {
-            var control = MixedMediaPlayer?.customMixedMediaPlayerControl;
-            if (control == null)
-                return;
-
-            control.RebuildPlaybackRateFlyout(MixedMediaPlayer.PlaybackRate);
+            MixedMediaPlayer.customMixedMediaPlayerControl?.RebuildPlaybackRateFlyout(MixedMediaPlayer.PlaybackRate);
         }
 
         private void PopulateHoldSpeedRateComboBoxes(IEnumerable<double>? transportRates = null)
@@ -451,21 +447,21 @@ namespace TrackMixerv2
             return fallback;
         }
 
-        private void MixedMediaPlayer_FullScreenToggleRequested(object sender, EventArgs e)
+        private void MixedMediaPlayer_FullScreenToggleRequested(object? sender, EventArgs e)
         {
             MainWindow.Instance?.TogglePlayerFullScreen(MixedMediaPlayer);
         }
 
-        private void MixedMediaPlayer_SidePanelToggleRequested(object sender, EventArgs e) =>
+        private void MixedMediaPlayer_SidePanelToggleRequested(object? sender, EventArgs e) =>
             ToggleLayoutSetting(LocalSettingsStore.Keys.SidePanelCollapsed);
 
-        private void MixedMediaPlayer_ControlBarPinToggleRequested(object sender, EventArgs e)
+        private void MixedMediaPlayer_ControlBarPinToggleRequested(object? sender, EventArgs e)
         {
             ToggleLayoutSetting(LocalSettingsStore.Keys.ControlBarUnpinned);
             ApplyControlBarPinState();
         }
 
-        private void MixedMediaPlayer_ControlBarSizeChanged(object sender, EventArgs e) => ApplySidePanelState();
+        private void MixedMediaPlayer_ControlBarSizeChanged(object? sender, EventArgs e) => ApplySidePanelState();
 
         private void ToggleLayoutSetting(string key)
         {
@@ -940,7 +936,7 @@ namespace TrackMixerv2
 
         private void PlaylistFilterMode_Click(object sender, RoutedEventArgs e)
         {
-            bool rating = sender == PlaylistFilterRating;
+            bool rating = ReferenceEquals(sender, PlaylistFilterRating);
             PlaylistFilterChrono.IsChecked = !rating;
             PlaylistFilterRating.IsChecked = rating;
             PlaylistFilterTime.Visibility = rating ? Visibility.Visible : Visibility.Collapsed;
@@ -1325,7 +1321,7 @@ namespace TrackMixerv2
             _ = SaveMetadata();
         }
 
-        private void LoadMetadata(string path = null)
+        private void LoadMetadata(string? path = null)
         {
             if (path == null)
                 path = this.path;
@@ -1360,7 +1356,7 @@ namespace TrackMixerv2
             }
         }
 
-        private async Task SaveMetadata(string path = null, double rating = -1)
+        private async Task SaveMetadata(string? path = null, double rating = -1)
         {
             if (rating < 0)
                 rating = RatingSlider.Value;
@@ -1886,7 +1882,7 @@ namespace TrackMixerv2
             if (MainWindow.Instance == null)
                 return;
 
-            string folder = await MainWindow.Instance.PickRootFolderAsync();
+            string? folder = await MainWindow.Instance.PickRootFolderAsync();
             if (folder != null)
             {
                 RootFolderStore.Add(folder);

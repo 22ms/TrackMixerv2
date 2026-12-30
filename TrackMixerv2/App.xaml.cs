@@ -12,9 +12,9 @@ namespace TrackMixerv2
 {
     public partial class App : Application
     {
-        private MainWindow m_window;
-        private AppInstance mainInstance;
-        private DispatcherQueue dispatcherQueue;
+        private MainWindow? m_window;
+        private AppInstance? mainInstance;
+        private DispatcherQueue dispatcherQueue = null!;
 
         public App()
         {
@@ -37,7 +37,7 @@ namespace TrackMixerv2
 
             this.InitializeComponent();
         }
-        private void MainInstance_Activated(object sender, AppActivationArguments e)
+        private void MainInstance_Activated(object? sender, AppActivationArguments e)
         {
             Activate(e);
         }
@@ -67,7 +67,7 @@ namespace TrackMixerv2
         {
             dispatcherQueue.TryEnqueue(() =>
             {
-                string[] files = ResolveActivationFiles(args);
+                string[]? files = ResolveActivationFiles(args);
                 if (m_window == null)
                 {
                     m_window = new MainWindow(files);
@@ -87,7 +87,7 @@ namespace TrackMixerv2
             });
         }
 
-        private static string[] ResolveActivationFiles(AppActivationArguments args)
+        private static string[]? ResolveActivationFiles(AppActivationArguments args)
         {
             if (UiTestBootstrap.IsEnabled && !string.IsNullOrWhiteSpace(UiTestBootstrap.LaunchFile))
                 return new[] { UiTestBootstrap.LaunchFile };
