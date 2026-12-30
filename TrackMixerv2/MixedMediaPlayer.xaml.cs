@@ -44,7 +44,8 @@ namespace TrackMixerv2
 
         private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(15);
         private const long ScrubSeekIntervalMs = 150;
-        private const double RightClickHoldRate = 2.0;
+        private const double MouseHoldRate = 2.0;
+        private static readonly TimeSpan MouseHoldDelay = TimeSpan.FromMilliseconds(300);
 
         private readonly DispatcherQueue dispatcherQueue;
         private readonly DispatcherQueueTimer _progressTimer;
@@ -85,7 +86,8 @@ namespace TrackMixerv2
         private long _seekTick;
         private double _baseRate = 1.0;
         private double? _temporaryRate;
-        private bool _rightHoldActive;
+        private readonly DispatcherQueueTimer _mouseHoldTimer;
+        private Pointer? _heldPointer;
         private bool _scrubbing;
         private bool _resumeAfterScrub;
         private bool _updatingProgress;
@@ -106,6 +108,10 @@ namespace TrackMixerv2
             PlaylistConfig.PropertyChanged += PlaylistConfig_PropertyChanged;
             SizeChanged += (_, _) => UpdatePlacement();
             MainMediaPlayer.DragStarting += MainMediaPlayer_DragStarting;
+            _mouseHoldTimer = dispatcherQueue.CreateTimer();
+            _mouseHoldTimer.Interval = MouseHoldDelay;
+            _mouseHoldTimer.IsRepeating = false;
+            _mouseHoldTimer.Tick += (_, _) => BeginMouseHold();
             customMixedMediaPlayerControl.Loaded += (_, _) => HookControlEvents();
             if (UiTestBootstrap.IsEnabled)
                 PlaybackDiagnostics.Visibility = Visibility.Visible;
@@ -925,6 +931,7 @@ namespace TrackMixerv2
 
         private async void MainMediaPlayer_DragStarting(UIElement sender, DragStartingEventArgs args)
         {
+            EndMouseHold();
             string? video = currentVideo;
             if (video == null || !File.Exists(video))
             {
@@ -960,22 +967,37 @@ namespace TrackMixerv2
         {
             if (e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse)
                 return;
-            if (!e.GetCurrentPoint((UIElement)sender).Properties.IsRightButtonPressed)
+            if (!e.GetCurrentPoint((UIElement)sender).Properties.IsLeftButtonPressed)
                 return;
             // Only on the video itself, not on the transport bar.
             if ((e.OriginalSource as Grid)?.Name != "RootGrid")
                 return;
 
-            _rightHoldActive = true;
-            BeginTemporaryRate(RightClickHoldRate);
+            _heldPointer = e.Pointer;
+            _mouseHoldTimer.Start();
         }
 
-        private void MainMediaPlayer_PointerReleased(object sender, PointerRoutedEventArgs e)
+        private void BeginMouseHold()
         {
-            if (!_rightHoldActive)
+            if (_heldPointer == null)
                 return;
 
-            _rightHoldActive = false;
+            MainMediaPlayer.CanDrag = false;
+            MainMediaPlayer.CapturePointer(_heldPointer);
+            BeginTemporaryRate(MouseHoldRate);
+        }
+
+        private void MainMediaPlayer_PointerReleased(object sender, PointerRoutedEventArgs e) => EndMouseHold();
+
+        private void EndMouseHold()
+        {
+            _mouseHoldTimer.Stop();
+            _heldPointer = null;
+            if (MainMediaPlayer.CanDrag)
+                return;
+
+            MainMediaPlayer.CanDrag = true;
+            MainMediaPlayer.ReleasePointerCaptures();
             EndTemporaryRate();
         }
 
