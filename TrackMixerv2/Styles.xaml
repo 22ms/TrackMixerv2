@@ -697,7 +697,7 @@
                                                 AutomationProperties.AutomationId="ExportButton"
                                                 AutomationProperties.Name="Export"
                                                 Style="{ThemeResource AccentButtonStyle}"
-                                                ToolTipService.ToolTip="Export current clip with track mix">
+                                                ToolTipService.ToolTip="Export clip">
                                             <Grid>
                                                 <StackPanel Orientation="Horizontal"
                                                             Spacing="6">

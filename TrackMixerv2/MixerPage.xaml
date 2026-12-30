@@ -41,13 +41,9 @@
                        PrimaryButtonText="Close"
                        DefaultButton="Primary">
             <StackPanel Spacing="12" MinWidth="420">
-                <TextBlock Text="Clips under these folders are used for automatic playlist sorting."
+                <TextBlock Text="The playlist shows clips from these folders."
                            TextWrapping="WrapWholeWords"
                            Opacity="0.8" />
-                <TextBlock x:Name="RootFolderEnvVarInfoText"
-                           TextWrapping="WrapWholeWords"
-                           Opacity="0.8"
-                           Style="{ThemeResource CaptionTextBlockStyle}" />
                 <Grid MinHeight="48" MaxHeight="240">
                     <ListView x:Name="RootFolderList"
                               SelectionMode="None"

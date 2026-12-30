@@ -1406,8 +1406,6 @@ namespace TrackMixerv2
         void RefreshRootFoldersDialog()
         {
             RootFolderStore.EnsureLoaded();
-            RootFolderEnvVarInfoText.Text =
-                "Stored in local_settings.json (existing TRACKMIXER_ROOT_FOLDERS entries are imported automatically).";
             var folders = RootFolderStore.Folders.ToList();
             RootFolderList.ItemsSource = folders;
             bool hasFolders = folders.Count > 0;

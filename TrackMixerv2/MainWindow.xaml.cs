@@ -856,7 +856,7 @@ namespace TrackMixerv2
                         Children =
                         {
                             new TextBlock {
-                                Text = "To make the export feature work, you need ffmpeg installed and added to PATH. The easiest way to do this is to use winget:",
+                                Text = "Exporting needs ffmpeg. Install it with:",
                                 TextWrapping = TextWrapping.Wrap,
                                 Margin = new Microsoft.UI.Xaml.Thickness(0, 0, 0, 10)
                             },

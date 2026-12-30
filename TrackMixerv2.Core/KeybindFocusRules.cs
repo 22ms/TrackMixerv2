@@ -52,7 +52,7 @@ public static class KeybindFocusRules
             && chord.Key == 0x1B
             && chord.Modifiers == 0)
         {
-            error = "Escape always exits fullscreen and can't be reassigned. Choose another key for toggle fullscreen.";
+            error = "Escape already exits fullscreen.";
             return false;
         }
 
@@ -72,19 +72,19 @@ public static class KeybindFocusRules
 
         if (chord.Key == Tab && chord.Modifiers == 0)
         {
-            error = "Tab moves focus between controls and can't be used as a shortcut. Choose another key or add a modifier (for example Ctrl+T).";
+            error = "Tab can't be used as a shortcut.";
             return true;
         }
 
         if (chord.Key == Tab && chord.Modifiers == ModifierShift)
         {
-            error = "Shift+Tab moves focus backward and can't be used as a shortcut. Choose another key combination.";
+            error = "Shift+Tab can't be used as a shortcut.";
             return true;
         }
 
         if (chord.Key == F10 && chord.Modifiers == 0)
         {
-            error = "F10 activates the menu bar and can't be used as a shortcut without a modifier.";
+            error = "F10 can't be used as a shortcut.";
             return true;
         }
 

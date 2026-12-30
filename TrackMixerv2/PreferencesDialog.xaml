@@ -19,11 +19,11 @@
                   Padding="0,0,12,0">
         <StackPanel x:Name="PreferencesContentPanel" Spacing="12" MinWidth="360">
 
-        <CheckBox x:Name="DragAndDropCheckBox" Content="Open drag-and-drop on new tab"/>
+        <CheckBox x:Name="DragAndDropCheckBox" Content="Open dropped files in a new tab"/>
 
-        <CheckBox x:Name="DoubleClickCheckBox" Content="Open double-click on new tab"/>
+        <CheckBox x:Name="DoubleClickCheckBox" Content="Open double-clicked files in a new tab"/>
 
-        <TextBlock Text="Skip amount (seconds)" />
+        <TextBlock Text="Skip (seconds)" />
         <NumberBox x:Name="SkipSecondsNumberBox"
                    Minimum="1"
                    Maximum="300"
@@ -33,7 +33,7 @@
                    SpinButtonPlacementMode="Inline"
                    HorizontalAlignment="Stretch" />
 
-        <TextBlock Text="Fine skip amount (seconds)" />
+        <TextBlock Text="Fine skip (seconds)" />
         <NumberBox x:Name="FineSkipSecondsNumberBox"
                    Minimum="1"
                    Maximum="300"
@@ -43,7 +43,7 @@
                    SpinButtonPlacementMode="Inline"
                    HorizontalAlignment="Stretch" />
 
-        <TextBlock Text="Slider step sizes" />
+        <TextBlock Text="Mouse wheel step" />
         <Grid ColumnSpacing="8" RowSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -85,22 +85,14 @@
                        SpinButtonPlacementMode="Inline"
                        HorizontalAlignment="Stretch" />
         </Grid>
-        <TextBlock Text="How far each slider moves per mouse wheel notch. Playback speed always moves one step."
-                   TextWrapping="WrapWholeWords"
-                   Opacity="0.8"
-                   Style="{ThemeResource CaptionTextBlockStyle}" />
 
-        <TextBlock Text="Speed boost rate (hold keybind)" />
+        <TextBlock Text="Speed boost (hold)" />
         <ComboBox x:Name="SpeedBoostRateComboBox"
                   HorizontalAlignment="Stretch" />
 
-        <TextBlock Text="Slow motion rate (hold keybind)" />
+        <TextBlock Text="Slow motion (hold)" />
         <ComboBox x:Name="SpeedSlowRateComboBox"
                   HorizontalAlignment="Stretch" />
-        <TextBlock Text="Same speeds as the transport bar. Applied while the shortcut is held."
-                   TextWrapping="WrapWholeWords"
-                   Opacity="0.8"
-                   Style="{ThemeResource CaptionTextBlockStyle}" />
 
         <CheckBox x:Name="ShowAdvancedSettingsCheckBox"
                   Content="Show advanced settings"
@@ -110,12 +102,8 @@
         <StackPanel x:Name="AdvancedPreferencesPanel"
                     Spacing="8"
                     Visibility="Collapsed">
-            <TextBlock Text="Transport bar speeds"
+            <TextBlock Text="Playback speeds"
                        FontWeight="SemiBold" />
-            <TextBlock Text="Choose which playback speeds appear in the transport menu and hold-keybind lists. 1× always stays available."
-                       TextWrapping="WrapWholeWords"
-                       Opacity="0.8"
-                       FontSize="12" />
             <ListView x:Name="TransportRatesList" SelectionMode="None">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="local:TransportRateRow">
@@ -143,7 +131,7 @@
                             QuerySubmitted="TransportRateAddBox_QuerySubmitted"
                             HorizontalAlignment="Stretch"
                             ToolTipService.ToolTip="Add speed" />
-            <Button Content="Reset transport speeds to default"
+            <Button Content="Reset to default"
                     Click="ResetTransportRates_Click"
                     HorizontalAlignment="Left" />
         </StackPanel>
