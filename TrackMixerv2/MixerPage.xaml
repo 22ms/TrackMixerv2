@@ -324,17 +324,27 @@
                                                            TextWrapping="Wrap"
                                                            TextTrimming="CharacterEllipsis"
                                                            MaxLines="2"/>
-                                                <Button Grid.Column="2"
-                                                        Opacity="0"
-                                                        Tag="{x:Bind}"
-                                                        Click="DeleteRow_Click"
-                                                        VerticalAlignment="Center"
-                                                        Style="{StaticResource SubtleButtonStyle}"
-                                                        AutomationProperties.AutomationId="DeleteVideoButton"
-                                                        AutomationProperties.Name="{x:Bind DeleteLabel}"
-                                                        ToolTipService.ToolTip="Delete">
-                                                    <FontIcon Glyph="&#xE74D;" FontSize="14"/>
-                                                </Button>
+                                                <StackPanel Grid.Column="2"
+                                                            Orientation="Horizontal"
+                                                            VerticalAlignment="Center"
+                                                            Opacity="0">
+                                                    <Button Tag="{x:Bind}"
+                                                            Click="ShowRowInFolder_Click"
+                                                            Style="{StaticResource SubtleButtonStyle}"
+                                                            AutomationProperties.AutomationId="ShowInFolderButton"
+                                                            AutomationProperties.Name="{x:Bind ShowInFolderLabel}"
+                                                            ToolTipService.ToolTip="Show in folder">
+                                                        <FontIcon Glyph="&#xE838;" FontSize="14"/>
+                                                    </Button>
+                                                    <Button Tag="{x:Bind}"
+                                                            Click="DeleteRow_Click"
+                                                            Style="{StaticResource SubtleButtonStyle}"
+                                                            AutomationProperties.AutomationId="DeleteVideoButton"
+                                                            AutomationProperties.Name="{x:Bind DeleteLabel}"
+                                                            ToolTipService.ToolTip="Delete">
+                                                        <FontIcon Glyph="&#xE74D;" FontSize="14"/>
+                                                    </Button>
+                                                </StackPanel>
                                             </Grid>
                                         </DataTemplate>
                                     </ListView.ItemTemplate>

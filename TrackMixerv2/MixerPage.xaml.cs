@@ -288,19 +288,23 @@ namespace TrackMixerv2
 
         private void PlaylistRow_PointerEntered(object sender, PointerRoutedEventArgs e)
         {
-            Button button = GetDeleteButton(sender);
-            button.IsEnabled = CanDelete(((PlaylistRow)button.Tag).Path);
-            button.Opacity = 1;
+            StackPanel buttons = GetRowButtons(sender);
+            var delete = (Button)buttons.Children[^1];
+            delete.IsEnabled = CanDelete(((PlaylistRow)delete.Tag).Path);
+            buttons.Opacity = 1;
         }
 
         private void PlaylistRow_PointerExited(object sender, PointerRoutedEventArgs e)
         {
-            Button button = GetDeleteButton(sender);
-            if (button != _deleteAnchor)
-                button.Opacity = 0;
+            StackPanel buttons = GetRowButtons(sender);
+            if (_deleteAnchor == null || !buttons.Children.Contains(_deleteAnchor))
+                buttons.Opacity = 0;
         }
 
-        private static Button GetDeleteButton(object row) => ((Grid)row).Children.OfType<Button>().Single();
+        private static StackPanel GetRowButtons(object row) => ((Grid)row).Children.OfType<StackPanel>().Single();
+
+        private void ShowRowInFolder_Click(object sender, RoutedEventArgs e) =>
+            ShowInFolder(((PlaylistRow)((Button)sender).Tag).Path);
 
         private void DeleteRow_Click(object sender, RoutedEventArgs e)
         {
@@ -444,7 +448,7 @@ namespace TrackMixerv2
         private void DeleteConfirmationFlyout_Closed(object sender, object e)
         {
             if (_deleteAnchor != null)
-                _deleteAnchor.Opacity = 0;
+                ((StackPanel)_deleteAnchor.Parent).Opacity = 0;
             _deleteAnchor = null;
             if (_deleteConfirmed)
             {
@@ -1186,8 +1190,10 @@ namespace TrackMixerv2
         private void ShowExportInFolder_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button { Tag: ExportJob job })
-                Process.Start("explorer.exe", $"/select,\"{job.OutputPath}\"");
+                ShowInFolder(job.OutputPath);
         }
+
+        private static void ShowInFolder(string file) => Process.Start("explorer.exe", $"/select,\"{file}\"");
 
         internal bool TryHandleKeybindRecordingKeyDown(KeyRoutedEventArgs args)
         {
