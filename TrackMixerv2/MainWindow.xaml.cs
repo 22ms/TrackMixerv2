@@ -317,11 +317,12 @@ namespace TrackMixerv2
         private const double MinimumHeight = 400;
 
         private bool _applyingTitleBar;
-        private double _lastCaptionPadding = double.NaN;
 
         private void ApplyTitleBar()
         {
-            if (_applyingTitleBar || !ExtendsContentIntoTitleBar || AppWindow == null)
+            // Fullscreen has no caption buttons; the tab row wouldn't give their space back afterwards.
+            if (_applyingTitleBar || !ExtendsContentIntoTitleBar || AppWindow == null
+                || AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
                 return;
 
             bool useEmptyStateChrome = EmptyStateShell?.Visibility == Visibility.Visible;
@@ -350,16 +351,10 @@ namespace TrackMixerv2
                 if (double.IsNaN(captionPadding) || double.IsInfinity(captionPadding) || captionPadding < 0)
                     return;
 
-                if (Math.Abs(captionPadding - _lastCaptionPadding) > 0.5)
-                {
-                    _lastCaptionPadding = captionPadding;
-                    GridLength padding = new GridLength(captionPadding);
-
-                    if (useEmptyStateChrome)
-                        EmptyStateCaptionButtonsPaddingColumn.Width = padding;
-                    else
-                        CaptionButtonsPaddingColumn.Width = padding;
-                }
+                SettingsButton.Margin = new Thickness(0, 0, captionPadding, 0);
+                GridLength padding = new GridLength(captionPadding + SettingsButton.Width);
+                EmptyStateCaptionButtonsPaddingColumn.Width = padding;
+                CaptionButtonsPaddingColumn.Width = padding;
 
                 UIElement? dragRegion = useEmptyStateChrome ? EmptyStateDragRegion : CustomDragRegion;
                 if (dragRegion != null)
@@ -511,15 +506,13 @@ namespace TrackMixerv2
         {
             var newTab = new TabViewItem();
             newTab.Header = Helper.GetTitleFromPath(file);
+            newTab.HeaderTemplate = (DataTemplate)RootGrid.Resources["TabHeader"];
             newTab.IconSource = new SymbolIconSource() { Symbol = Symbol.SlideShow };
 
             MixerPage page = new MixerPage(file);
             page.AllowDrop = true;
             page.DragOver += MixedMediaPlayer_DragOver;
             page.Drop += MixedMediaPlayer_Drop;
-            page.OpenFileFlyout.Click += MenuFlyoutItem_Click;
-            page.ManageRootFoldersFlyout.Click += MenuFlyoutItem_Click;
-            page.ExportFlyout.Click += MenuFlyoutItem_Click;
             newTab.Content = page;
             return newTab;
         }
@@ -540,9 +533,6 @@ namespace TrackMixerv2
                 ExitPlayerFullScreenIfShowing(page.MixedMediaPlayer);
                 page.DragOver -= MixedMediaPlayer_DragOver;
                 page.Drop -= MixedMediaPlayer_Drop;
-                page.OpenFileFlyout.Click -= MenuFlyoutItem_Click;
-                page.ManageRootFoldersFlyout.Click -= MenuFlyoutItem_Click;
-                page.ExportFlyout.Click -= MenuFlyoutItem_Click;
                 page.Dispose();
             }
             TabView.TabItems.Remove(tab);
@@ -755,39 +745,43 @@ namespace TrackMixerv2
 
             AddNewTabs(videoFilePaths.ToArray(), onNewTab);
         }
-        private async void MenuFlyoutItem_Click(object sender, RoutedEventArgs e)
+        private void SettingsMenu_Opening(object sender, object e) =>
+            OpenInThisTabItem.IsEnabled = ActiveMixerPage?.CanOpenClip == true;
+
+        private async void OpenInThisTab_Click(object sender, RoutedEventArgs e)
         {
-            var item = sender as MenuFlyoutItem;
-            if (item == null) return;
-            switch (item.Tag)
+            if (ActiveMixerPage is not MixerPage page)
+                return;
+
+            bool wasPlaying = page.PauseMediaIfPlaying();
+            IReadOnlyList<StorageFile> files = await OpenFilesDialog();
+            if (files.Count > 0)
+                page.OpenNewMedia(files[0].Path);
+            else
+                page.ResumeMediaIfWasPlaying(wasPlaying);
+        }
+
+        private async void Preferences_Click(object sender, RoutedEventArgs e)
+        {
+            MixerPage? page = ActiveMixerPage;
+            bool wasPlaying = page?.PauseMediaIfPlaying() == true;
+            try
             {
-                case "openFile":
-                    {
-                        if (ActiveMixerPage is not MixerPage page) return;
-                        var wasPlaying = page.PauseMediaIfPlaying();
-                        IReadOnlyList<StorageFile> files = await OpenFilesDialog();
-                        if (files.Count <= 0)
-                        {
-                            page.ResumeMediaIfWasPlaying(wasPlaying);
-                            return;
-                        }
-                        string file = files.First().Path;
-                        page.OpenNewMedia(file);
-                        break;
-                    }
-                case "manageRootFolders":
-                    {
-                        if (ActiveMixerPage is not MixerPage page) return;
-                        await page.ShowRootFolderManagerAsync();
-                        break;
-                    }
-                case "exportFile":
-                    {
-                        await ToggleExportFormAsync();
-                        break;
-                    }
+                if (!await new PreferencesDialog { XamlRoot = Content.XamlRoot }.EditAsync())
+                    return;
+
+                foreach (TabViewItem tab in TabView.TabItems.OfType<TabViewItem>())
+                    (tab.Content as MixerPage)?.ApplyPreferences();
+            }
+            finally
+            {
+                page?.ResumeMediaIfWasPlaying(wasPlaying);
             }
         }
+
+        private async void OpenLink_Click(object sender, RoutedEventArgs e) =>
+            await Windows.System.Launcher.LaunchUriAsync(new Uri((string)((MenuFlyoutItem)sender).Tag));
+
         private void CleanupTemporaryFiles()
         {
             string tempFilesRecordPath = AppPaths.TempFilesRecordPath;

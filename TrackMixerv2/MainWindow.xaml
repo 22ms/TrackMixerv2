@@ -14,6 +14,11 @@
     </Window.SystemBackdrop>
 
     <Grid x:Name="RootGrid" x:FieldModifier="public">
+        <Grid.Resources>
+            <DataTemplate x:Key="TabHeader">
+                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/>
+            </DataTemplate>
+        </Grid.Resources>
         <!-- Where keyboard focus goes when it leaves a text box; see KeybindApplicator. -->
         <ContentControl x:Name="FocusSink"
                         x:FieldModifier="internal"
@@ -47,7 +52,7 @@
                 <Grid Grid.Column="0"
                       Background="Transparent"
                       x:Name="CustomDragRegion"
-                      MinWidth="188"
+                      MinWidth="48"
                       HorizontalAlignment="Stretch"/>
             </Grid>
         </TabView.TabStripFooter>
@@ -132,6 +137,31 @@
                 </StackPanel>
             </Grid>
         </Grid>
+
+        <!-- Left of the caption buttons and as tall; the drag regions below end before it. -->
+        <Button x:Name="SettingsButton"
+                Width="46"
+                Height="32"
+                Padding="0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                IsTabStop="False"
+                Style="{StaticResource SubtleButtonStyle}"
+                AutomationProperties.AutomationId="SettingsButton"
+                AutomationProperties.Name="Settings and help"
+                ToolTipService.ToolTip="Settings and help">
+            <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="SettingsMenu_Opening">
+                    <MenuFlyoutItem x:Name="OpenInThisTabItem" Text="Open in this tab" Click="OpenInThisTab_Click"/>
+                    <MenuFlyoutItem Text="Preferences" Click="Preferences_Click"/>
+                    <MenuFlyoutSeparator/>
+                    <MenuFlyoutItem Text="Discord" Click="OpenLink_Click" Tag="https://discord.com/invite/dWUmubXAXv"/>
+                    <MenuFlyoutItem Text="Reddit" Click="OpenLink_Click" Tag="https://www.reddit.com/r/trackmixer"/>
+                    <MenuFlyoutItem Text="Ko-fi" Click="OpenLink_Click" Tag="https://ko-fi.com/doppelzwei"/>
+                </MenuFlyout>
+            </Button.Flyout>
+            <FontIcon Glyph="&#xE713;" FontSize="16"/>
+        </Button>
 
         <Grid x:Name="PlayerFullScreenOverlay"
               Visibility="Collapsed"

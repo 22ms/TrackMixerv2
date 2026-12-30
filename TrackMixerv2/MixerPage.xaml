@@ -34,200 +34,7 @@
         </Style>
     </Page.Resources>
 
-    <Grid x:Name="PageRootGrid" x:FieldModifier="public" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" Background="{ThemeResource LayerFillColorDefault}" AllowDrop="True">
-
-        <Grid.RowDefinitions>
-
-            <RowDefinition Height="Auto"/>
-
-            <RowDefinition Height="*"/>
-
-        </Grid.RowDefinitions>
-
-
-
-        <MenuBar x:Name="MainMenuBar" Grid.Row="0">
-
-            <MenuBarItem x:Name="FileMenuBarItem" Title="File">
-
-                <MenuFlyoutItem x:FieldModifier="public" x:Name="OpenFileFlyout" Text="Open" Tag="openFile" />
-
-                <MenuFlyoutItem x:FieldModifier="public" x:Name="ManageRootFoldersFlyout" Text="Root folders" Tag="manageRootFolders"/>
-
-                <MenuFlyoutItem x:FieldModifier="public" x:Name="ExportFlyout" Text="Export current file" Tag="exportFile"/>
-
-            </MenuBarItem>
-
-            <MenuBarItem Title="Edit">
-
-                <MenuFlyoutItem Text="Preferences" Click="Preferences_Click"/>
-
-            </MenuBarItem>
-
-            <MenuBarItem Title="Help">
-
-                <MenuFlyoutItem Text="Discord" Click="OpenLink_Click" Tag="https://discord.com/invite/dWUmubXAXv"/>
-
-                <MenuFlyoutItem Text="Reddit" Click="OpenLink_Click" Tag="https://www.reddit.com/r/trackmixer"/>
-
-                <MenuFlyoutItem Text="Ko-fi" Click="OpenLink_Click" Tag="https://ko-fi.com/doppelzwei"/>
-
-            </MenuBarItem>
-
-        </MenuBar>
-
-
-
-        <ContentDialog x:Name="PreferencesDialog"
-
-               Title="Preferences"
-
-               PrimaryButtonText="OK"
-
-               CloseButtonText="Cancel"
-
-               DefaultButton="Primary">
-
-            <ScrollViewer x:Name="PreferencesScrollViewer"
-                          VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled"
-                          ZoomMode="Disabled"
-                          Padding="0,0,12,0">
-                <StackPanel x:Name="PreferencesContentPanel" Spacing="12" MinWidth="360">
-
-                <CheckBox x:Name="DragAndDropCheckBox" Content="Open drag-and-drop on new tab"/>
-
-                <CheckBox x:Name="DoubleClickCheckBox" Content="Open double-click on new tab"/>
-
-                <TextBlock Text="Skip amount (seconds)" />
-                <NumberBox x:Name="SkipSecondsNumberBox"
-                           Minimum="1"
-                           Maximum="300"
-                           Value="5"
-                           SmallChange="1"
-                           LargeChange="5"
-                           SpinButtonPlacementMode="Inline"
-                           HorizontalAlignment="Stretch" />
-
-                <TextBlock Text="Fine skip amount (seconds)" />
-                <NumberBox x:Name="FineSkipSecondsNumberBox"
-                           Minimum="1"
-                           Maximum="300"
-                           Value="1"
-                           SmallChange="1"
-                           LargeChange="5"
-                           SpinButtonPlacementMode="Inline"
-                           HorizontalAlignment="Stretch" />
-
-                <TextBlock Text="Slider step sizes" />
-                <Grid ColumnSpacing="8" RowSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="Volume" VerticalAlignment="Center" />
-                    <NumberBox x:Name="VolumeStepSizeNumberBox"
-                               Grid.Row="0"
-                               Grid.Column="1"
-                               Minimum="1"
-                               Value="2"
-                               SmallChange="1"
-                               LargeChange="1"
-                               SpinButtonPlacementMode="Inline"
-                               HorizontalAlignment="Stretch" />
-                    <TextBlock Grid.Row="1" Text="Rating" VerticalAlignment="Center" />
-                    <NumberBox x:Name="RatingStepSizeNumberBox"
-                               Grid.Row="1"
-                               Grid.Column="1"
-                               Minimum="1"
-                               Value="2"
-                               SmallChange="1"
-                               LargeChange="1"
-                               SpinButtonPlacementMode="Inline"
-                               HorizontalAlignment="Stretch" />
-                    <TextBlock Grid.Row="2" Text="Progress" VerticalAlignment="Center" />
-                    <NumberBox x:Name="ProgressStepSizeNumberBox"
-                               Grid.Row="2"
-                               Grid.Column="1"
-                               Minimum="1"
-                               Value="2"
-                               SmallChange="1"
-                               LargeChange="1"
-                               SpinButtonPlacementMode="Inline"
-                               HorizontalAlignment="Stretch" />
-                </Grid>
-                <TextBlock Text="How far each slider moves per mouse wheel notch. Playback speed always moves one step."
-                           TextWrapping="WrapWholeWords"
-                           Opacity="0.8"
-                           Style="{ThemeResource CaptionTextBlockStyle}" />
-
-                <TextBlock Text="Speed boost rate (hold keybind)" />
-                <ComboBox x:Name="SpeedBoostRateComboBox"
-                          HorizontalAlignment="Stretch" />
-
-                <TextBlock Text="Slow motion rate (hold keybind)" />
-                <ComboBox x:Name="SpeedSlowRateComboBox"
-                          HorizontalAlignment="Stretch" />
-                <TextBlock Text="Same speeds as the transport bar. Applied while the shortcut is held."
-                           TextWrapping="WrapWholeWords"
-                           Opacity="0.8"
-                           Style="{ThemeResource CaptionTextBlockStyle}" />
-
-                <CheckBox x:Name="ShowAdvancedSettingsCheckBox"
-                          Content="Show advanced settings"
-                          Checked="ShowAdvancedSettingsCheckBox_Changed"
-                          Unchecked="ShowAdvancedSettingsCheckBox_Changed" />
-
-                <StackPanel x:Name="AdvancedPreferencesPanel"
-                            Spacing="8"
-                            Visibility="Collapsed">
-                    <TextBlock Text="Transport bar speeds"
-                               FontWeight="SemiBold" />
-                    <TextBlock Text="Choose which playback speeds appear in the transport menu and hold-keybind lists. 1× always stays available."
-                               TextWrapping="WrapWholeWords"
-                               Opacity="0.8"
-                               FontSize="12" />
-                    <ListView x:Name="TransportRatesList" SelectionMode="None">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="local:TransportRateRow">
-                                <Grid ColumnSpacing="12" Padding="0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{x:Bind Label}" VerticalAlignment="Center" />
-                                    <Button Grid.Column="1"
-                                            Content="Remove"
-                                            Tag="{x:Bind Rate}"
-                                            Visibility="{x:Bind CanRemove}"
-                                            Click="RemoveTransportRate_Click" />
-                                </Grid>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-                    <TextBlock Text="Add a speed"
-                               Opacity="0.8"
-                               FontSize="12" />
-                    <AutoSuggestBox x:Name="TransportRateAddBox"
-                                    PlaceholderText="e.g. 1.5 or 1,5"
-                                    QueryIcon="Add"
-                                    QuerySubmitted="TransportRateAddBox_QuerySubmitted"
-                                    HorizontalAlignment="Stretch"
-                                    ToolTipService.ToolTip="Add speed" />
-                    <Button Content="Reset transport speeds to default"
-                            Click="ResetTransportRates_Click"
-                            HorizontalAlignment="Left" />
-                </StackPanel>
-
-                </StackPanel>
-            </ScrollViewer>
-
-        </ContentDialog>
+    <Grid x:Name="PageRootGrid" x:FieldModifier="public" Padding="0,12,0,0" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" Background="{ThemeResource LayerFillColorDefault}" AllowDrop="True">
 
         <ContentDialog x:Name="RootFoldersDialog"
                        Title="Root folders"
@@ -283,7 +90,7 @@
 
 
 
-        <Border Grid.Row="1">
+        <Border>
 
             <local:MixedMediaPlayer x:FieldModifier="public" x:Name="MixedMediaPlayer"/>
 
@@ -293,7 +100,6 @@
 
         <!-- Lies over the free space the player leaves on its right. -->
         <Border x:Name="SidePanel"
-                Grid.Row="1"
                 Width="360"
                 HorizontalAlignment="Right"
                 Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
@@ -432,7 +238,16 @@
                             <StackPanel>
                                 <StackPanel Padding="8" Spacing="8">
                                     <Grid>
-                                        <TextBlock Text="Playlist" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,-8">
+                                            <TextBlock Text="Playlist" VerticalAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                                            <Button Click="RootFoldersButton_Click"
+                                                    Style="{StaticResource SubtleButtonStyle}"
+                                                    AutomationProperties.AutomationId="RootFoldersButton"
+                                                    AutomationProperties.Name="Root folders"
+                                                    ToolTipService.ToolTip="Root folders">
+                                                <FontIcon Glyph="&#xE8B7;" FontSize="14"/>
+                                            </Button>
+                                        </StackPanel>
                                         <HyperlinkButton x:Name="CurrentClipButton"
                                                          AutomationProperties.AutomationId="CurrentClipButton"
                                                          Content="Back to current clip"
@@ -568,8 +383,14 @@
                                 <TextBlock x:Name="PlaylistEmptyText"
                                            AutomationProperties.AutomationId="PlaylistEmptyText"
                                            Visibility="Collapsed"
-                                           Margin="6"
+                                           Margin="8"
                                            TextWrapping="Wrap"/>
+                                <Button x:Name="PlaylistAddFolderButton"
+                                        AutomationProperties.AutomationId="PlaylistAddFolderButton"
+                                        Content="Add folder"
+                                        Click="AddRootFolderButton_Click"
+                                        Visibility="Collapsed"
+                                        Margin="8,0,8,8"/>
                             </StackPanel>
                         </Border>
 
