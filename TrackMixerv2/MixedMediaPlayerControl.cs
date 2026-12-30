@@ -33,16 +33,14 @@ namespace TrackMixerv2
         public StackPanel FullscreenMixerToolsHost = null!;
         public StackPanel FullscreenMixerToolsLeadingHost = null!;
         public StackPanel FullscreenMixerToolsTrailingHost = null!;
-        public AppBarButton SpeedSelectButton = null!;
-        private AppBarButton _trackVolumeButton = null!, _autoplayButton = null!;
+        public Button SpeedSelectButton = null!;
+        private AppBarButton _trackVolumeButton = null!;
         public AppBarButton FullScreenButton = null!;
         public AppBarButton SidePanelButton = null!;
         public AppBarButton PinControlBarButton = null!;
         public FontIcon PinControlBarSymbol = null!;
         private Grid _transportCommandsRoot = null!;
         public FontIcon FullScreenSymbol = null!;
-        public RadioMenuFlyoutItem AutoplayForwardOption = null!, AutoplayBackwardOption = null!, AutoplayOffOption = null!;
-        public FontIcon AutoplaySmallIcon = null!;
         public Slider PlaybackRateSlider = null!;
 
         private Canvas _playbackRateTickLabelsCanvas = null!;
@@ -73,12 +71,11 @@ namespace TrackMixerv2
             NextTrackButton = (Button)GetTemplateChild("NextTrackButton");
             PreviousTrackButton = (Button)GetTemplateChild("PreviousTrackButton");
             _trackVolumeButton = (AppBarButton)GetTemplateChild("TrackVolumeButton");
-            _autoplayButton = (AppBarButton)GetTemplateChild("AutoplayButton");
             TrackVolumeFlyoutContent = (StackPanel)GetTemplateChild("TrackVolumeFlyoutContent");
             FullscreenMixerToolsHost = (StackPanel)GetTemplateChild("FullscreenMixerToolsHost");
             FullscreenMixerToolsLeadingHost = (StackPanel)GetTemplateChild("FullscreenMixerToolsLeadingHost");
             FullscreenMixerToolsTrailingHost = (StackPanel)GetTemplateChild("FullscreenMixerToolsTrailingHost");
-            SpeedSelectButton = (AppBarButton)GetTemplateChild("SpeedSelectButton");
+            SpeedSelectButton = (Button)GetTemplateChild("SpeedSelectButton");
             _speedSelectFlyoutContent = (StackPanel)GetTemplateChild("SpeedSelectFlyoutContent");
             PlaybackRateSlider = (Slider)GetTemplateChild("PlaybackRateSlider");
             _playbackRateTickLabelsCanvas = (Canvas)GetTemplateChild("PlaybackRateTickLabelsCanvas");
@@ -93,10 +90,6 @@ namespace TrackMixerv2
                 FullscreenMixerToolsHost.SizeChanged += (_, __) => PlaceMixerTools();
             }
             FullScreenSymbol = (FontIcon)GetTemplateChild("FullScreenSymbol");
-            AutoplayForwardOption = (RadioMenuFlyoutItem)GetTemplateChild("AutoplayForwardOption");
-            AutoplayBackwardOption = (RadioMenuFlyoutItem)GetTemplateChild("AutoplayBackwardOption");
-            AutoplayOffOption = (RadioMenuFlyoutItem)GetTemplateChild("AutoplayOffOption");
-            AutoplaySmallIcon = (FontIcon)GetTemplateChild("AutoplaySmallIcon");
 
             EnsurePlaybackRateSliderChrome();
             if (_playbackRateTickLabelsCanvas != null)
@@ -116,7 +109,6 @@ namespace TrackMixerv2
         public void SetAvailability(ControlAvailability available)
         {
             Enable(available.Playback, PlayPauseButton, PlayPauseButtonOnLeft, ProgressSlider, SpeedSelectButton, _trackVolumeButton);
-            Enable(available.Clip, _autoplayButton);
             Enable(available.Previous, PreviousTrackButton);
             Enable(available.Next, NextTrackButton);
 
@@ -211,6 +203,12 @@ namespace TrackMixerv2
 
         public void SetPlaybackRateSelection(double rate)
         {
+            if (SpeedSelectButton != null)
+            {
+                SpeedSelectButton.Content = FormatPlaybackRate(rate);
+                AutomationProperties.SetName(SpeedSelectButton, $"Playback speed, {FormatPlaybackRate(rate)}");
+            }
+
             if (PlaybackRateSlider == null || _transportRates.Count == 0)
                 return;
 

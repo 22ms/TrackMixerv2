@@ -152,8 +152,7 @@ public sealed class PlaybackBehaviorUiTests : IDisposable
             Wait.UntilInputIsProcessed();
         }
 
-        _session.Require("AutoplayButton").AsButton().Invoke();
-        _session.Require("AutoplayForwardOption").Click();
+        _session.Require("AutoplayModeBox").AsComboBox().Select("Play next");
         _session.SetRangeValue("ProgressSlider", TrackMixerPaths.FixtureDurationSeconds - 1);
 
         _session.WaitForDiagnostics(d => d.Path == _clips[1] && d.IsRunning, "autoplay to open the next clip", seconds: 20);

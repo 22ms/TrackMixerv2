@@ -864,6 +864,13 @@ namespace TrackMixerv2
             MixedMediaPlayer.PlaylistConfig.TimeSpan = TimeSpanFromUnitValue((TimeUnit)PlaylistFilterTimeUnit.SelectedIndex, PlaylistFilterTimeValue.Value);
         }
 
+        private void AutoplayModeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // Also raised by the default selection while the page is being built.
+            if (MixedMediaPlayer != null)
+                MixedMediaPlayer.AutoplayMode = (AutoplayMode)AutoplayModeBox.SelectedIndex;
+        }
+
         private void PlaylistSort_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             bool rating = PlaylistSort.SelectedIndex == 1;

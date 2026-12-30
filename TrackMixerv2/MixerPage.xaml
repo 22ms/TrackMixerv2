@@ -545,6 +545,25 @@
                                             <x:String>years</x:String>
                                         </ComboBox>
                                     </Grid>
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="When a clip ends" VerticalAlignment="Center"/>
+                                        <!-- In the order of AutoplayMode. -->
+                                        <ComboBox x:Name="AutoplayModeBox"
+                                                  Grid.Column="1"
+                                                  AutomationProperties.AutomationId="AutoplayModeBox"
+                                                  AutomationProperties.Name="When a clip ends"
+                                                  HorizontalAlignment="Stretch"
+                                                  SelectedIndex="0"
+                                                  SelectionChanged="AutoplayModeBox_SelectionChanged">
+                                            <x:String>Stop</x:String>
+                                            <x:String>Play next</x:String>
+                                            <x:String>Play previous</x:String>
+                                        </ComboBox>
+                                    </Grid>
                                 </StackPanel>
                                 <!-- Five rows. -->
                                 <ListView x:Name="PlaylistItems"

@@ -763,11 +763,6 @@ namespace TrackMixerv2
                 control.PinControlBarButton.Click += (_, _) => ControlBarPinToggleRequested?.Invoke(this, EventArgs.Empty);
             if (control.FullScreenButton != null)
                 control.FullScreenButton.Click += (_, _) => FullScreenToggleRequested?.Invoke(this, EventArgs.Empty);
-            foreach (RadioMenuFlyoutItem? option in new[] { control.AutoplayForwardOption, control.AutoplayBackwardOption, control.AutoplayOffOption })
-            {
-                if (option != null)
-                    option.Click += AutoplayOption_Click;
-            }
 
             control.EnsureCustomPlaybackRateFlyout();
             if (control.PlaybackRateSlider != null)
@@ -784,7 +779,6 @@ namespace TrackMixerv2
             slider.AddHandler(PointerReleasedEvent, new PointerEventHandler(ProgressSlider_PointerReleased), true);
             slider.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(ProgressSlider_PointerReleased), true);
 
-            UpdateAutoplayFlyoutSelection();
             control.SetPlaybackRateSelection(PlaybackRate);
             control.SetPlaying(IsPlaying);
             control.SetAvailability(_available);
@@ -839,43 +833,6 @@ namespace TrackMixerv2
 
             if (control.TryGetSelectedPlaybackRate(out double rate))
                 SetPlaybackRate(rate);
-        }
-
-        private void AutoplayOption_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is not RadioMenuFlyoutItem item || item.Tag is not string option)
-                return;
-
-            AutoplayMode = option switch
-            {
-                "forward" => AutoplayMode.Forward,
-                "backward" => AutoplayMode.Backward,
-                _ => AutoplayMode.Off,
-            };
-            UpdateAutoplayFlyoutSelection();
-        }
-
-        private void UpdateAutoplayFlyoutSelection()
-        {
-            MixedMediaPlayerControl control = customMixedMediaPlayerControl;
-            if (control?.AutoplaySmallIcon == null)
-                return;
-
-            switch (AutoplayMode)
-            {
-                case AutoplayMode.Forward:
-                    control.AutoplaySmallIcon.Glyph = "";
-                    control.AutoplayForwardOption.IsChecked = true;
-                    break;
-                case AutoplayMode.Backward:
-                    control.AutoplaySmallIcon.Glyph = "";
-                    control.AutoplayBackwardOption.IsChecked = true;
-                    break;
-                default:
-                    control.AutoplaySmallIcon.Glyph = "";
-                    control.AutoplayOffOption.IsChecked = true;
-                    break;
-            }
         }
 
         /// <summary>Height the pinned control bar takes below the video; 0 while it overlays the video.</summary>

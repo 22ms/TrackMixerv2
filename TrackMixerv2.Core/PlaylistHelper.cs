@@ -73,9 +73,9 @@ public class PlaylistHelper
 
     public enum AutoplayMode
     {
+        Off,
         Forward,
         Backward,
-        Off
     }
 
     public enum Direction
