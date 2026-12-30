@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml.Media.Imaging;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using Windows.Storage;
@@ -9,7 +8,7 @@ using Windows.Storage.FileProperties;
 
 namespace TrackMixerv2;
 
-public sealed class PlaylistRow(string path) : INotifyPropertyChanged
+public sealed class PlaylistRow(string path)
 {
     // Windows needs a moment for each new thumbnail. The rows asked for last are the ones in
     // view, so they go first and not after everything that was scrolled past.
@@ -18,9 +17,6 @@ public sealed class PlaylistRow(string path) : INotifyPropertyChanged
     private static int _loads;
 
     private BitmapImage? _thumbnail;
-    private bool _isCurrent;
-
-    public event PropertyChangedEventHandler? PropertyChanged;
 
     public string Path { get; } = path;
     public string Title { get; } = Helper.GetTitleFromPath(path);
@@ -41,18 +37,8 @@ public sealed class PlaylistRow(string path) : INotifyPropertyChanged
         }
     }
 
-    public bool IsCurrent
-    {
-        get => _isCurrent;
-        set
-        {
-            if (_isCurrent == value)
-                return;
-
-            _isCurrent = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsCurrent)));
-        }
-    }
+    /// <summary>What screen readers call the row.</summary>
+    public override string ToString() => Title;
 
     private static async Task LoadWaitingAsync()
     {

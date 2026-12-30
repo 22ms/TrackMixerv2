@@ -92,8 +92,7 @@ namespace TrackMixerv2
             ratingValueChangedToken = RatingSlider.RegisterPropertyChangedCallback(RangeBase.ValueProperty, OnRatingValueChanged);
             PlaylistFilterTimeValue.ValueChanged += PlaylistFilterTimeValue_ValueChanged;
             PlaylistFilterTimeUnit.SelectionChanged += PlaylistFilterTimeUnit_SelectionChanged;
-            PlaylistFilterChrono.Click += PlaylistFilterMode_Click;
-            PlaylistFilterRating.Click += PlaylistFilterMode_Click;
+            PlaylistSort.SelectionChanged += PlaylistSort_SelectionChanged;
             PlaylistSubfolderToggle.Click += PlaylistSubfolderToggle_Click;
             PreferencesDialog.Opened += PreferencesDialog_Opened;
             PreferencesDialog.PrimaryButtonClick += PreferencesDialog_PrimaryButtonClick;
@@ -101,7 +100,12 @@ namespace TrackMixerv2
             ExportItems.ItemsSource = MainWindow.Exports.Jobs;
             MainWindow.Exports.Changed += Exports_Changed;
             UpdateExportDisplay();
-            PlaylistScroller.SizeChanged += (_, _) => FollowCurrentClip();
+            PlaylistItems.SizeChanged += (_, _) =>
+            {
+                FollowCurrentClip();
+                dispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdateCurrentClipButton);
+            };
+            PlaylistItems.Loaded += PlaylistItems_Loaded;
             Loaded += MixerPage_Loaded;
             SizeChanged += (_, _) =>
             {
@@ -777,7 +781,7 @@ namespace TrackMixerv2
             RatingSlider.IsEnabled = available.Clip;
             DeleteVideoButton.IsEnabled = available.Delete;
             OpenFileFlyout.IsEnabled = available.Open;
-            PlaylistScroller.IsEnabled = available.Open;
+            PlaylistItems.IsEnabled = available.Open;
         }
 
         private static async Task WaitUntilUnlockedAsync(string filePath)
@@ -866,38 +870,58 @@ namespace TrackMixerv2
             }
             MarkCurrentClip();
             FollowCurrentClip();
+            // After the scrolling above took effect.
+            dispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdateCurrentClipButton);
             PlaylistEmptyText.Text = clips.Count > 0 ? "" : DescribeEmptyPlaylist();
             PlaylistEmptyText.Visibility = clips.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        private void MarkCurrentClip()
+        private int CurrentRowIndex => _playlistRows.FindIndex(row => IsCurrentClip(row.Path));
+
+        private void MarkCurrentClip() => PlaylistItems.SelectedIndex = CurrentRowIndex;
+
+        private void PlaylistItems_Loaded(object sender, RoutedEventArgs e)
         {
-            foreach (PlaylistRow row in _playlistRows)
-                row.IsCurrent = IsCurrentClip(row.Path);
+            PlaylistItems.Loaded -= PlaylistItems_Loaded;
+            if (MixedMediaPlayerControl.FindDescendant<ScrollViewer>(PlaylistItems) is ScrollViewer scroller)
+                scroller.ViewChanged += (_, _) => UpdateCurrentClipButton();
         }
 
         /// <summary>Scrolls only when the clip or its place in the list changed, so the list can be browsed meanwhile.</summary>
         private void FollowCurrentClip()
         {
             // Nothing scrolls while the panel is hidden; SizeChanged comes back here.
-            if (PlaylistScroller.ActualHeight == 0 || _playlistRows.Count == 0)
+            if (PlaylistItems.ActualHeight == 0 || _playlistRows.Count == 0)
                 return;
 
-            var followed = (path, _playlistRows.FindIndex(row => row.IsCurrent));
+            var followed = (path, CurrentRowIndex);
             if (followed == _followedClip)
                 return;
 
             _followedClip = followed;
-            PlaylistScroller.UpdateLayout();
-            double rowHeight = PlaylistScroller.MaxHeight / 5;
-            double top = _followedClip.Index * rowHeight;
-            double offset = PlaylistScroller.VerticalOffset;
-            bool visible = top >= offset && top + rowHeight <= offset + PlaylistScroller.ViewportHeight;
+            PlaylistItems.UpdateLayout();
             // Moving the list under the mouse would make a double-click open another clip.
-            if (!_openedFromPlaylist || !visible)
-                PlaylistScroller.ChangeView(null, Math.Max(0, top - rowHeight), null, disableAnimation: true);
+            if (!_openedFromPlaylist || !IsRowInView(_followedClip.Index))
+                ScrollToRow(_followedClip.Index);
             _openedFromPlaylist = false;
         }
+
+        private bool IsRowInView(int index) =>
+            PlaylistItems.ItemsPanelRoot is ItemsStackPanel panel && index >= panel.FirstVisibleIndex && index <= panel.LastVisibleIndex;
+
+        /// <summary>Leaves the row before it visible too.</summary>
+        private void ScrollToRow(int index) =>
+            PlaylistItems.ScrollIntoView(_playlistRows[Math.Max(0, index - 1)], ScrollIntoViewAlignment.Leading);
+
+        private void UpdateCurrentClipButton()
+        {
+            int index = CurrentRowIndex;
+            // Before the first layout no row counts as visible.
+            bool hasLayout = PlaylistItems.ItemsPanelRoot is ItemsStackPanel { FirstVisibleIndex: >= 0 };
+            CurrentClipButton.Visibility = hasLayout && index >= 0 && !IsRowInView(index) ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void CurrentClipButton_Click(object sender, RoutedEventArgs e) => ScrollToRow(CurrentRowIndex);
 
         private string DescribeEmptyPlaylist()
         {
@@ -912,12 +936,12 @@ namespace TrackMixerv2
 
         private bool IsCurrentClip(string clip) => string.Equals(clip, path, StringComparison.OrdinalIgnoreCase);
 
-        private void PlaylistRow_Click(object sender, RoutedEventArgs e)
+        private void PlaylistItems_ItemClick(object sender, ItemClickEventArgs e)
         {
-            if (sender is Button { Tag: string clip } && !IsCurrentClip(clip))
+            if (e.ClickedItem is PlaylistRow row && !IsCurrentClip(row.Path))
             {
                 _openedFromPlaylist = true;
-                OpenNewMedia(clip);
+                OpenNewMedia(row.Path);
             }
         }
 
@@ -934,11 +958,9 @@ namespace TrackMixerv2
             MixedMediaPlayer.PlaylistConfig.TimeSpan = TimeSpanFromUnitValue((TimeUnit)PlaylistFilterTimeUnit.SelectedIndex, PlaylistFilterTimeValue.Value);
         }
 
-        private void PlaylistFilterMode_Click(object sender, RoutedEventArgs e)
+        private void PlaylistSort_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            bool rating = ReferenceEquals(sender, PlaylistFilterRating);
-            PlaylistFilterChrono.IsChecked = !rating;
-            PlaylistFilterRating.IsChecked = rating;
+            bool rating = PlaylistSort.SelectedIndex == 1;
             PlaylistFilterTime.Visibility = rating ? Visibility.Visible : Visibility.Collapsed;
             MixedMediaPlayer.PlaylistConfig.PlaylistMode = rating ? PlaylistMode.Rating : PlaylistMode.Chrono;
             if (rating)
@@ -1283,8 +1305,7 @@ namespace TrackMixerv2
             RatingSlider.UnregisterPropertyChangedCallback(RangeBase.ValueProperty, ratingValueChangedToken);
             PlaylistFilterTimeValue.ValueChanged -= PlaylistFilterTimeValue_ValueChanged;
             PlaylistFilterTimeUnit.SelectionChanged -= PlaylistFilterTimeUnit_SelectionChanged;
-            PlaylistFilterChrono.Click -= PlaylistFilterMode_Click;
-            PlaylistFilterRating.Click -= PlaylistFilterMode_Click;
+            PlaylistSort.SelectionChanged -= PlaylistSort_SelectionChanged;
             KeybindRecordingCapture.PreviewKeyDown -= KeybindRecordingCapture_PreviewKeyDown;
             KeybindRecordingCapture.PreviewKeyUp -= KeybindRecordingCapture_PreviewKeyUp;
             CancelKeybindRecording();

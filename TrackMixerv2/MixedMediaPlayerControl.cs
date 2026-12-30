@@ -372,7 +372,7 @@ namespace TrackMixerv2
             };
         }
 
-        private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
+        internal static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
         {
             if (root == null)
                 return null;

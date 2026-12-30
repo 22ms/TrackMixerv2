@@ -512,104 +512,95 @@
                                 CornerRadius="6"
                                 Background="{ThemeResource LayerFillColorAltBrush}">
                             <StackPanel>
-                                <StackPanel Padding="6" Spacing="6">
-                                    <TextBlock Text="Playlist" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
-                                    <Grid ColumnSpacing="4">
+                                <StackPanel Padding="6" Spacing="8">
+                                    <Grid>
+                                        <TextBlock Text="Playlist" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                                        <HyperlinkButton x:Name="CurrentClipButton"
+                                                         AutomationProperties.AutomationId="CurrentClipButton"
+                                                         Content="Back to current clip"
+                                                         Click="CurrentClipButton_Click"
+                                                         Visibility="Collapsed"
+                                                         HorizontalAlignment="Right"
+                                                         Margin="0,-8,-11,-8"/>
+                                    </Grid>
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox x:Name="PlaylistSort"
+                                                  AutomationProperties.AutomationId="PlaylistSort"
+                                                  AutomationProperties.Name="Sort playlist"
+                                                  HorizontalAlignment="Stretch"
+                                                  SelectedIndex="0">
+                                            <x:String>By date</x:String>
+                                            <x:String>Best rated</x:String>
+                                        </ComboBox>
+                                        <CheckBox x:Name="PlaylistSubfolderToggle"
+                                                  Grid.Column="1"
+                                                  Content="This folder only"
+                                                  ToolTipService.ToolTip="Only clips in the folder of the current clip, including its subfolders"/>
+                                    </Grid>
+                                    <Grid x:Name="PlaylistFilterTime"
+                                          Visibility="Collapsed"
+                                          ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <ToggleButton x:Name="PlaylistFilterChrono"
-                                                      AutomationProperties.AutomationId="PlaylistFilterChrono"
-                                                      Content="By date"
-                                                      IsChecked="True"
-                                                      FontSize="12"
-                                                      Padding="8,5"/>
-                                        <ToggleButton x:Name="PlaylistFilterRating"
-                                                      Grid.Column="1"
-                                                      AutomationProperties.AutomationId="PlaylistFilterRating"
-                                                      Content="Best rated"
-                                                      FontSize="12"
-                                                      Padding="8,5"/>
-                                        <CheckBox x:Name="PlaylistSubfolderToggle"
-                                                  Grid.Column="2"
-                                                  HorizontalAlignment="Right"
-                                                  MinWidth="0"
-                                                  ToolTipService.ToolTip="Only clips in the folder of the current clip, including its subfolders">
-                                            <TextBlock Text="This folder only" FontSize="12"/>
-                                        </CheckBox>
-                                    </Grid>
-                                    <StackPanel x:Name="PlaylistFilterTime"
-                                                Visibility="Collapsed"
-                                                Orientation="Horizontal"
-                                                Spacing="6">
-                                        <TextBlock Text="from the last" FontSize="12" VerticalAlignment="Center"/>
+                                        <TextBlock Text="from the last" VerticalAlignment="Center"/>
                                         <NumberBox x:Name="PlaylistFilterTimeValue"
+                                                   Grid.Column="1"
                                                    AutomationProperties.AutomationId="PlaylistFilterTimeValue"
                                                    Minimum="1"
                                                    Maximum="999"
                                                    Value="30"
                                                    SpinButtonPlacementMode="Compact"
                                                    SmallChange="1"
-                                                   LargeChange="10"
-                                                   FontSize="12"/>
+                                                   LargeChange="10"/>
                                         <ComboBox x:Name="PlaylistFilterTimeUnit"
-                                                  SelectedIndex="0"
-                                                  FontSize="12"
-                                                  MinWidth="68">
+                                                  Grid.Column="2"
+                                                  HorizontalAlignment="Stretch"
+                                                  SelectedIndex="0">
                                             <x:String>days</x:String>
                                             <x:String>weeks</x:String>
                                             <x:String>months</x:String>
                                             <x:String>years</x:String>
                                         </ComboBox>
-                                    </StackPanel>
+                                    </Grid>
                                 </StackPanel>
                                 <!-- Five rows. -->
-                                <ScrollViewer x:Name="PlaylistScroller" MaxHeight="240" IsTabStop="False" AutomationProperties.AutomationId="PlaylistItems">
-                                    <ItemsRepeater x:Name="PlaylistItems" VerticalCacheLength="0.5">
-                                        <ItemsRepeater.ItemTemplate>
-                                            <DataTemplate x:DataType="local:PlaylistRow">
-                                                <Button Tag="{x:Bind Path}"
-                                                        Click="PlaylistRow_Click"
-                                                        IsTabStop="False"
-                                                        HorizontalAlignment="Stretch"
-                                                        HorizontalContentAlignment="Stretch"
-                                                        Background="Transparent"
-                                                        BorderThickness="0"
-                                                        Height="48"
-                                                        Padding="6,6,14,6"
-                                                        AutomationProperties.Name="{x:Bind Title}"
-                                                        ToolTipService.ToolTip="{x:Bind Path}">
-                                                    <Grid ColumnSpacing="8">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="3"/>
-                                                            <ColumnDefinition Width="64"/>
-                                                            <ColumnDefinition Width="*"/>
-                                                        </Grid.ColumnDefinitions>
-                                                        <Border Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                                                Visibility="{x:Bind IsCurrent, Mode=OneWay}"/>
-                                                        <Grid Grid.Column="1" Height="36" Background="Black">
-                                                            <Image Source="{x:Bind Thumbnail}" Stretch="Uniform"/>
-                                                        </Grid>
-                                                        <TextBlock Grid.Column="2"
-                                                                   Text="{x:Bind Title}"
-                                                                   FontSize="12"
-                                                                   VerticalAlignment="Center"
-                                                                   TextWrapping="Wrap"
-                                                                   TextTrimming="CharacterEllipsis"
-                                                                   MaxLines="2"/>
-                                                    </Grid>
-                                                </Button>
-                                            </DataTemplate>
-                                        </ItemsRepeater.ItemTemplate>
-                                    </ItemsRepeater>
-                                </ScrollViewer>
+                                <ListView x:Name="PlaylistItems"
+                                          AutomationProperties.AutomationId="PlaylistItems"
+                                          AutomationProperties.Name="Playlist"
+                                          MaxHeight="260"
+                                          IsItemClickEnabled="True"
+                                          ItemClick="PlaylistItems_ItemClick">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="local:PlaylistRow">
+                                            <Grid Height="52" ColumnSpacing="12" ToolTipService.ToolTip="{x:Bind Path}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="64"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid Height="36" Background="Black">
+                                                    <Image Source="{x:Bind Thumbnail}"/>
+                                                </Grid>
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{x:Bind Title}"
+                                                           VerticalAlignment="Center"
+                                                           TextWrapping="Wrap"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           MaxLines="2"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
                                 <TextBlock x:Name="PlaylistEmptyText"
                                            AutomationProperties.AutomationId="PlaylistEmptyText"
                                            Visibility="Collapsed"
                                            Margin="6"
-                                           FontSize="12"
                                            TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
