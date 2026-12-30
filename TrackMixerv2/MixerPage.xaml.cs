@@ -63,7 +63,6 @@ namespace TrackMixerv2
         private (string Clip, int Index) _followedClip;
         private bool _openedFromPlaylist;
         private ExportForm? _exportForm;
-        private Border? _exportFormHost;
         private ClipState _clipState = ClipState.Loading;
         private bool _hasPrevious = true;
         private bool _hasNext = true;
@@ -401,7 +400,6 @@ namespace TrackMixerv2
             SidePanel.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
             MixedMediaPlayer.SetSidePanelWidth(collapsed ? 0 : SidePanel.Width, fits);
             SetTransportToolsVisible(_isFullScreen || collapsed);
-            HostExportForm();
         }
 
         private void SetTransportToolsVisible(bool visible)
@@ -1401,43 +1399,23 @@ namespace TrackMixerv2
             }
 
             IsExportFormOpen = true;
-            MixedMediaPlayer.HoldAutoplay = true;
             _exportForm.Load(path);
-            HostExportForm();
-            SidePanelScroller.UpdateLayout();
-            _exportForm.StartBringIntoView();
+            MixedMediaPlayer.SetExportForm(_exportForm);
+        }
+
+        internal void HandleExportFormEscape()
+        {
+            if (_exportForm?.CloseSizeList() != true)
+                CloseExportForm();
         }
 
         internal void CloseExportForm()
         {
-            if (MixedMediaPlayer == null)
+            if (MixedMediaPlayer == null || !IsExportFormOpen)
                 return;
 
             IsExportFormOpen = false;
-            MixedMediaPlayer.HoldAutoplay = false;
-            HostExportForm();
-        }
-
-        // In the side panel, or over the video while the panel is hidden.
-        private void HostExportForm()
-        {
-            Border? host = !IsExportFormOpen ? null
-                : _mixerToolsInTransport ? MixedMediaPlayer.ExportFormHost
-                : ExportFormCard;
-            if (host == _exportFormHost)
-                return;
-
-            if (_exportFormHost != null)
-            {
-                _exportFormHost.Child = null;
-                _exportFormHost.Visibility = Visibility.Collapsed;
-            }
-            if (host != null)
-            {
-                host.Child = _exportForm;
-                host.Visibility = Visibility.Visible;
-            }
-            _exportFormHost = host;
+            MixedMediaPlayer.SetExportForm(null);
         }
 
         private void Exports_Changed(object? sender, EventArgs e) => UpdateExportDisplay();

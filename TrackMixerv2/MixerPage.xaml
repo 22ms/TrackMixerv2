@@ -422,7 +422,6 @@
                             </Grid>
                         </Border>
 
-                        <Border x:Name="ExportFormCard" Style="{StaticResource PanelCard}" Visibility="Collapsed"/>
 
                         <Border x:Name="ExportCard" Style="{StaticResource PanelListCard}" Visibility="Collapsed">
                             <ListView x:Name="ExportItems"

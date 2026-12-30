@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TrackMixerv2.TrimRange"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <UserControl.Resources>
+        <Style x:Key="Handle" TargetType="Thumb">
+            <Setter Property="Width" Value="12"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Background="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="{ThemeResource ControlCornerRadius}">
+                            <Rectangle Width="2" Height="12" Fill="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <!-- Without a background, so the slider below still gets the pointer between the handles. -->
+    <Canvas x:Name="Root" Height="32" SizeChanged="Root_SizeChanged">
+        <Rectangle x:Name="Range" Height="32" Fill="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0.2" IsHitTestVisible="False"/>
+        <Thumb x:Name="StartHandle"
+               Style="{StaticResource Handle}"
+               AutomationProperties.AutomationId="TrimStartHandle"
+               AutomationProperties.Name="Export start"
+               DragStarted="Handle_DragStarted"
+               DragDelta="Handle_DragDelta"
+               DragCompleted="Handle_DragCompleted"/>
+        <Thumb x:Name="EndHandle"
+               Style="{StaticResource Handle}"
+               AutomationProperties.AutomationId="TrimEndHandle"
+               AutomationProperties.Name="Export end"
+               DragStarted="Handle_DragStarted"
+               DragDelta="Handle_DragDelta"
+               DragCompleted="Handle_DragCompleted"/>
+    </Canvas>
+</UserControl>

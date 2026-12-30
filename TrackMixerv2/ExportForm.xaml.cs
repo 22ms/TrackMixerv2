@@ -16,17 +16,23 @@ public sealed partial class ExportForm : UserControl
 {
     private const double DefaultSizeMB = 25;
 
+    private const double OneLineWidth = 1100;
+
     private readonly MixerPage _page;
+    private readonly TrimRange _trim;
     private string _clip = "";
     private string? _replaceConfirmed;
     private bool _loading;
     private bool _submitting;
+    private string? _submitError;
 
     public event EventHandler? CloseRequested;
 
     public ExportForm(MixerPage page)
     {
         _page = page;
+        _trim = page.MixedMediaPlayer.customMixedMediaPlayerControl.TrimRange;
+        _trim.Dragged += (_, _) => ReadHandles();
         _loading = true;
         InitializeComponent();
         SelectSize(LocalSettingsStore.GetDouble(LocalSettingsStore.Keys.ExportSizeMB, DefaultSizeMB));
@@ -39,10 +45,9 @@ public sealed partial class ExportForm : UserControl
         _loading = true;
         _clip = clip;
         _replaceConfirmed = null;
-        ClipTitle.Text = Helper.GetTitleFromPath(clip);
         StartBox.Text = "";
         EndBox.Text = "";
-        SubmitError.Visibility = Visibility.Collapsed;
+        _submitError = null;
 
         string folder = LocalSettingsStore.GetString(LocalSettingsStore.Keys.ExportFolder) ?? "";
         if (!Directory.Exists(folder))
@@ -61,6 +66,10 @@ public sealed partial class ExportForm : UserControl
 
         TimeSpan duration = _page.MixedMediaPlayer.Duration;
         var (start, end, trimError) = ExportFormRules.ReadTrim(StartBox.Text, EndBox.Text, duration);
+        StartBox.PlaceholderText = ExportFormRules.FormatTime(TimeSpan.Zero);
+        EndBox.PlaceholderText = ExportFormRules.FormatTime(duration);
+        if (trimError == null)
+            _trim.SetRange(start ?? TimeSpan.Zero, end ?? duration, duration);
         double seconds = ((end ?? duration) - (start ?? TimeSpan.Zero)).TotalSeconds;
         string? sizeError = ReadSize() switch
         {
@@ -70,9 +79,8 @@ public sealed partial class ExportForm : UserControl
         };
         string? pathError = ExportFormRules.GetPathError(OutputPath, _clip, _replaceConfirmed, IsQueued);
 
-        ShowError(TrimError, trimError);
-        ShowError(SizeError, sizeError);
-        ShowError(PathError, pathError);
+        ErrorText.Text = _submitError ?? trimError ?? sizeError ?? pathError ?? "";
+        ErrorText.Visibility = ErrorText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         CopyButton.IsEnabled = _page.CanStartExport && !_submitting && trimError == null && sizeError == null;
         SaveButton.IsEnabled = CopyButton.IsEnabled && pathError == null;
     }
@@ -84,19 +92,40 @@ public sealed partial class ExportForm : UserControl
             job.IsPending
             && string.Equals(job.OutputPath, path, StringComparison.OrdinalIgnoreCase));
 
-    private static void ShowError(TextBlock block, string? error)
+    /// <returns>False when the size list was not open.</returns>
+    internal bool CloseSizeList()
     {
-        block.Text = error ?? "";
-        block.Visibility = error == null ? Visibility.Collapsed : Visibility.Visible;
+        bool open = SizeBox.IsDropDownOpen;
+        SizeBox.IsDropDownOpen = false;
+        return open;
     }
 
-    private void Field_TextChanged(object sender, TextChangedEventArgs e) => Validate();
+    // An untouched start or end stays empty, which exports from the very start or to the very end.
+    private void ReadHandles()
+    {
+        TimeSpan duration = _page.MixedMediaPlayer.Duration;
+        (TimeSpan start, TimeSpan end) = (_trim.Start, _trim.End);
+        _loading = true;
+        StartBox.Text = start > TimeSpan.Zero ? ExportFormRules.FormatTime(start) : "";
+        EndBox.Text = end < duration ? ExportFormRules.FormatTime(end) : "";
+        _loading = false;
+        Validate();
+    }
 
-    private void SetStart_Click(object sender, RoutedEventArgs e) =>
-        StartBox.Text = ExportFormRules.FormatTime(_page.MixedMediaPlayer.Position);
+    private void Root_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        bool oneLine = e.NewSize.Width >= OneLineWidth;
+        TargetColumn.Width = oneLine ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        Grid.SetRow(Target, oneLine ? 0 : 1);
+        Grid.SetColumn(Target, oneLine ? 1 : 0);
+        Grid.SetColumnSpan(Target, oneLine ? 1 : 3);
+    }
 
-    private void SetEnd_Click(object sender, RoutedEventArgs e) =>
-        EndBox.Text = ExportFormRules.FormatTime(_page.MixedMediaPlayer.Position);
+    private void Field_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        _submitError = null;
+        Validate();
+    }
 
     /// <summary>Megabytes, 0 for best quality, null when nothing usable is entered.</summary>
     private double? ReadSize()
@@ -158,8 +187,8 @@ public sealed partial class ExportForm : UserControl
         var (start, end, _) = ExportFormRules.ReadTrim(StartBox.Text, EndBox.Text, _page.MixedMediaPlayer.Duration);
         double size = ReadSize() ?? DefaultSizeMB;
         _submitting = true;
+        _submitError = null;
         Validate();
-        ShowError(SubmitError, null);
         try
         {
             await MainWindow.Instance.QueueExportAsync(clip, _page.GetVolumeLevels(), start, end, size, outputPath);
@@ -173,7 +202,7 @@ public sealed partial class ExportForm : UserControl
         catch (Exception ex)
         {
             Trace.WriteLine($"Export failed: {ex}");
-            ShowError(SubmitError, ExportPipeline.GetFailureReason(ex.Message));
+            _submitError = ExportPipeline.GetFailureReason(ex.Message);
         }
         finally
         {

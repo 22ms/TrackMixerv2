@@ -24,6 +24,24 @@ public static class ExportFormRules
         return (start, end, null);
     }
 
+    private static readonly TimeSpan ShortestTrim = TimeSpan.FromSeconds(0.1);
+
+    /// <summary>Where the start can be dragged to: inside the clip and before the end.</summary>
+    public static TimeSpan LimitStart(TimeSpan start, TimeSpan end)
+    {
+        TimeSpan latest = end - ShortestTrim;
+        start = start < latest ? start : latest;
+        return start > TimeSpan.Zero ? start : TimeSpan.Zero;
+    }
+
+    /// <summary>Where the end can be dragged to: inside the clip and after the start.</summary>
+    public static TimeSpan LimitEnd(TimeSpan end, TimeSpan start, TimeSpan duration)
+    {
+        TimeSpan earliest = start + ShortestTrim;
+        end = end > earliest ? end : earliest;
+        return end < duration ? end : duration;
+    }
+
     /// <summary>Rounded down, so the end of a clip never reads as past its end.</summary>
     public static string FormatTime(TimeSpan time) =>
         time.ToString(time.TotalHours >= 1 ? @"hh\:mm\:ss\.ff" : @"mm\:ss\.ff");
@@ -59,7 +77,7 @@ public static class ExportFormRules
     public static string? GetPathError(string path, string clipPath, string? replaceConfirmed, Func<string, bool> isQueued)
     {
         if (!Path.IsPathFullyQualified(path) || path.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
-            return "Enter a full path or pick one with the ... button.";
+            return "Enter a full path or pick one with Browse.";
 
         path = Path.GetFullPath(path);
         if (Same(path, Path.GetFullPath(clipPath)))
@@ -69,7 +87,7 @@ public static class ExportFormRules
         if (isQueued(path))
             return "Another export is already saving to this file.";
         if (File.Exists(path) && !Same(path, replaceConfirmed))
-            return "This file already exists. Pick it with the ... button to replace it.";
+            return "This file already exists. Pick it with Browse to replace it.";
         return null;
     }
 

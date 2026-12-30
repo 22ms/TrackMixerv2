@@ -123,7 +123,7 @@ public static class KeybindApplicator
             return;
         }
 
-        if (TryHandleEscapeExitFullscreen(window, args))
+        if (TryHandleEscape(window, args))
             return;
 
         // Window-scoped actions (F11, tab management) only run when no child element
@@ -226,10 +226,17 @@ public static class KeybindApplicator
         return !KeybindFocusPolicy.ShouldDeferKeybind(focused, args);
     }
 
-    private static bool TryHandleEscapeExitFullscreen(MainWindow window, KeyRoutedEventArgs args)
+    private static bool TryHandleEscape(MainWindow window, KeyRoutedEventArgs args)
     {
         if (args.Handled || args.Key != VirtualKey.Escape || KeybindRecordingGate.IsRecording)
             return false;
+
+        if (window.ActiveMixerPage is { IsExportFormOpen: true } page)
+        {
+            page.HandleExportFormEscape();
+            args.Handled = true;
+            return true;
+        }
 
         if (!window.IsPlayerFullScreen)
             return false;

@@ -59,17 +59,6 @@
                 </local:MixedMediaPlayerControl>
             </MediaPlayerElement.TransportControls>
         </MediaPlayerElement>
-        <!-- Holds the export form while the side panel is hidden; part of the player, so it follows into fullscreen. -->
-        <Border x:Name="ExportFormHost"
-                x:FieldModifier="public"
-                Visibility="Collapsed"
-                Width="332"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Bottom"
-                Padding="10"
-                BorderBrush="{ThemeResource DividerStrokeColorDefault}"
-                BorderThickness="1"
-                Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"/>
         <TextBlock x:Name="PlaybackDiagnostics"
                    AutomationProperties.AutomationId="PlaybackDiagnostics"
                    Visibility="Collapsed"

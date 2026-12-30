@@ -25,6 +25,8 @@ namespace TrackMixerv2
         // The template parts are set in OnApplyTemplate.
         public Border ControlBar = null!;
         public Slider ProgressSlider = null!;
+        public TrimRange TrimRange = null!;
+        public Border ExportFormHost = null!;
         public AppBarButton PlayPauseButton = null!, PlayPauseButtonOnLeft = null!;
         public TextBlock TimeElapsed = null!, TimeRemaining = null!;
         private FontIcon _playPauseSymbol = null!, _playPauseSymbolLeft = null!;
@@ -62,6 +64,9 @@ namespace TrackMixerv2
 
             ControlBar = (Border)GetTemplateChild("ControlPanel_ControlPanelVisibilityStates_Border");
             ProgressSlider = (Slider)GetTemplateChild("TransportProgressSlider");
+            TrimRange = (TrimRange)GetTemplateChild("TrimRange");
+            TrimRange.Timeline = ProgressSlider;
+            ExportFormHost = (Border)GetTemplateChild("ExportFormHost");
             PlayPauseButton = (AppBarButton)GetTemplateChild("TransportPlayPauseButton");
             PlayPauseButtonOnLeft = (AppBarButton)GetTemplateChild("TransportPlayPauseButtonOnLeft");
             _playPauseSymbol = (FontIcon)GetTemplateChild("TransportPlayPauseSymbol");

@@ -66,6 +66,20 @@ public sealed class ExportFormRulesScenarioTests : IDisposable
     }
 
     [Fact]
+    public void Dragged_handles_stay_inside_the_clip_and_never_cross()
+    {
+        TimeSpan start = TimeSpan.FromSeconds(4), end = TimeSpan.FromSeconds(10), duration = TimeSpan.FromSeconds(20);
+
+        Assert.Equal(TimeSpan.Zero, ExportFormRules.LimitStart(TimeSpan.FromSeconds(-3), end));
+        Assert.Equal(start, ExportFormRules.LimitStart(start, end));
+        Assert.True(ExportFormRules.LimitStart(TimeSpan.FromSeconds(15), end) < end);
+
+        Assert.Equal(duration, ExportFormRules.LimitEnd(TimeSpan.FromSeconds(25), start, duration));
+        Assert.Equal(end, ExportFormRules.LimitEnd(end, start, duration));
+        Assert.True(ExportFormRules.LimitEnd(TimeSpan.Zero, start, duration) > start);
+    }
+
+    [Fact]
     public void Only_safe_targets_are_accepted()
     {
         string clip = _library.AddClip("clip.mp4", DateTime.Now);

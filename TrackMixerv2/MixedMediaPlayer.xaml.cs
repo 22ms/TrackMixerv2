@@ -119,8 +119,18 @@ namespace TrackMixerv2
         /// <summary>Zero until the clip is loaded.</summary>
         public TimeSpan Duration => _duration;
 
-        /// <summary>Stay on the clip when it ends, whatever the autoplay mode.</summary>
-        public bool HoldAutoplay { get; set; }
+        private bool _exportFormOpen;
+
+        /// <summary>Shows the form above the timeline. Meanwhile the clip stays open when it ends and the controls stay visible.</summary>
+        public void SetExportForm(UIElement? form)
+        {
+            _exportFormOpen = form != null;
+            customMixedMediaPlayerControl.ExportFormHost.Child = form;
+            Visibility visibility = _exportFormOpen ? Visibility.Visible : Visibility.Collapsed;
+            customMixedMediaPlayerControl.ExportFormHost.Visibility = visibility;
+            customMixedMediaPlayerControl.TrimRange.Visibility = visibility;
+            ApplyControlBarMode();
+        }
 
         public TimeSpan Position
         {
@@ -561,7 +571,7 @@ namespace TrackMixerv2
             NotifyPlaybackState();
             UpdateTransport();
 
-            if (HoldAutoplay)
+            if (_exportFormOpen)
                 return;
 
             switch (AutoplayMode)
@@ -779,6 +789,10 @@ namespace TrackMixerv2
             slider.AddHandler(PointerReleasedEvent, new PointerEventHandler(ProgressSlider_PointerReleased), true);
             slider.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(ProgressSlider_PointerReleased), true);
 
+            control.TrimRange.DragStarted += (_, _) => Pause();
+            control.TrimRange.Dragged += (_, time) => SeekWhileDragging(time);
+            control.TrimRange.DragCompleted += (_, time) => Seek(time);
+
             control.SetPlaybackRateSelection(PlaybackRate);
             control.SetPlaying(IsPlaying);
             control.SetAvailability(_available);
@@ -814,15 +828,21 @@ namespace TrackMixerv2
             if (_updatingProgress || _timeline == null)
                 return;
 
+            TimeSpan time = TimeSpan.FromSeconds(e.NewValue);
             if (_scrubbing)
-            {
-                long now = Environment.TickCount64;
-                if (now - _lastScrubSeekTick < ScrubSeekIntervalMs)
-                    return;
-                _lastScrubSeekTick = now;
-            }
+                SeekWhileDragging(time);
+            else
+                Seek(time);
+        }
 
-            Seek(TimeSpan.FromSeconds(e.NewValue));
+        private void SeekWhileDragging(TimeSpan time)
+        {
+            long now = Environment.TickCount64;
+            if (now - _lastScrubSeekTick < ScrubSeekIntervalMs)
+                return;
+
+            _lastScrubSeekTick = now;
+            Seek(time);
         }
 
         private void PlaybackRateSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
@@ -871,15 +891,12 @@ namespace TrackMixerv2
             MainMediaPlayer.Padding = new Thickness(0, 0, right, DockedControlBarHeight);
             if (customMixedMediaPlayerControl.ControlBar != null)
                 customMixedMediaPlayerControl.ControlBar.Margin = new Thickness(0, 0, right, 0);
-            double barHeight = customMixedMediaPlayerControl.ControlBar?.ActualHeight ?? 0;
-            ExportFormHost.Margin = new Thickness(8, 0, 0, 8 + barHeight);
-            ExportFormHost.MaxHeight = Math.Max(0, ActualHeight - barHeight - 16);
         }
 
         private void ApplyControlBarMode()
         {
             // While auto-hidden the bar drops pointer input, which made wheel tests flaky.
-            customMixedMediaPlayerControl.ShowAndHideAutomatically = IsControlBarOverlay && !UiTestBootstrap.IsEnabled;
+            customMixedMediaPlayerControl.ShowAndHideAutomatically = IsControlBarOverlay && !_exportFormOpen && !UiTestBootstrap.IsEnabled;
             // Switching auto-hide on does not start its timer; Show does.
             customMixedMediaPlayerControl.Show();
             VisualStateManager.GoToState(customMixedMediaPlayerControl, IsControlBarOverlay ? "Overlay" : "Docked", false);

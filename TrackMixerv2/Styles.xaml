@@ -435,6 +435,10 @@
                                                TextWrapping="WrapWholeWords"
                                                Margin="12" />
                                 </Border>
+                                <Border x:Name="ExportFormHost"
+                                        Grid.ColumnSpan="3"
+                                        Padding="8,4,8,8"
+                                        Visibility="Collapsed" />
                                 <Border x:Name="MediaTransportControls_Timeline_Border"
                                         Grid.ColumnSpan="3"
                                         Grid.Row="1"
@@ -467,6 +471,9 @@
                                                     IsThumbToolTipEnabled="False"
                                                     IsTabStop="False"
                                                     local:SliderWheelBehavior.StepSetting="Progress" />
+                                            <local:TrimRange x:Name="TrimRange"
+                                                             VerticalAlignment="Center"
+                                                             Visibility="Collapsed" />
                                             <ProgressBar x:Name="BufferingProgressBar"
                                                          Height="4"
                                                          IsIndeterminate="True"
