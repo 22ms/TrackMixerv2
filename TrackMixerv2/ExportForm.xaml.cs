@@ -1,6 +1,5 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -99,39 +98,25 @@ public sealed partial class ExportForm : UserControl
     private void SetEnd_Click(object sender, RoutedEventArgs e) =>
         EndBox.Text = ExportFormRules.FormatTime(_page.MixedMediaPlayer.Position);
 
-    private static double SizeOf(ToggleButton button) => double.Parse((string)button.Tag, CultureInfo.InvariantCulture);
-
-    private IEnumerable<ToggleButton> SizePresets => SizeButtons.Children.Cast<ToggleButton>();
-
     /// <summary>Megabytes, 0 for best quality, null when nothing usable is entered.</summary>
     private double? ReadSize()
     {
-        if (SizePresets.FirstOrDefault(button => button.IsChecked == true) is ToggleButton preset)
-            return SizeOf(preset);
+        if (SizeBox.SelectedItem is ComboBoxItem { Tag: string preset })
+            return double.Parse(preset, CultureInfo.InvariantCulture);
         return DecimalInput.TryParse(CustomSizeBox.Text, out double size) && size > 0 ? size : null;
     }
 
     private void SelectSize(double size)
     {
-        ToggleButton? preset = SizePresets.FirstOrDefault(button => SizeOf(button) == size);
-        foreach (ToggleButton button in SizePresets)
-            button.IsChecked = button == preset;
+        ComboBoxItem? preset = SizeBox.Items.Cast<ComboBoxItem>()
+            .FirstOrDefault(item => item.Tag is string tag && double.Parse(tag, CultureInfo.InvariantCulture) == size);
         CustomSizeBox.Text = preset == null ? size.ToString("0.##", CultureInfo.CurrentCulture) : "";
+        SizeBox.SelectedItem = preset ?? CustomSizeItem;
     }
 
-    private void Size_Click(object sender, RoutedEventArgs e)
+    private void SizeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        SelectSize(SizeOf((ToggleButton)sender));
-        Validate();
-    }
-
-    private void CustomSizeBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (CustomSizeBox.Text.Length > 0)
-        {
-            foreach (ToggleButton button in SizePresets)
-                button.IsChecked = false;
-        }
+        CustomSizeBox.Visibility = ReferenceEquals(SizeBox.SelectedItem, CustomSizeItem) ? Visibility.Visible : Visibility.Collapsed;
         Validate();
     }
 

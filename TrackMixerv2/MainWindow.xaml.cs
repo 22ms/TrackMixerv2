@@ -521,9 +521,6 @@ namespace TrackMixerv2
             page.ManageRootFoldersFlyout.Click += MenuFlyoutItem_Click;
             page.ExportFlyout.Click += MenuFlyoutItem_Click;
             newTab.Content = page;
-
-            Style tabStyle = (Style)Application.Current.Resources["customTabViewItem"];
-            newTab.Style = tabStyle;
             return newTab;
         }
 

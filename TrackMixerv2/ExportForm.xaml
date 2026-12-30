@@ -5,10 +5,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <UserControl.Resources>
-        <Style x:Key="ErrorText" TargetType="TextBlock">
+        <Style x:Key="ErrorText" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
             <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Visibility" Value="Collapsed"/>
         </Style>
     </UserControl.Resources>
@@ -28,12 +26,10 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBlock Text="Export" Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"/>
-            <TextBlock x:Name="ClipTitle" Grid.Column="1" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="ClipTitle" Grid.Column="1" Style="{ThemeResource CaptionTextBlockStyle}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
             <Button Grid.Column="2"
                     Click="Close_Click"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    Padding="6"
+                    Style="{StaticResource SubtleButtonStyle}"
                     AutomationProperties.Name="Close"
                     ToolTipService.ToolTip="Close">
                 <FontIcon Glyph="&#xE711;" FontSize="12"/>
@@ -42,52 +38,46 @@
 
         <ScrollViewer Grid.Row="1" Margin="0,0,-10,0" Padding="0,0,10,0">
             <StackPanel Spacing="8">
-                <Grid ColumnSpacing="8" RowSpacing="6">
+                <Grid ColumnSpacing="8" RowSpacing="4">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="36"/>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <TextBlock Text="Start" FontSize="12" VerticalAlignment="Center"/>
-                    <TextBox x:Name="StartBox" FontSize="12" Grid.Column="1" PlaceholderText="Start of clip" TextChanged="Field_TextChanged" AutomationProperties.Name="Start"/>
-                    <Button Grid.Column="2" Content="Set to current" FontSize="12" Click="SetStart_Click"/>
-                    <TextBlock Grid.Row="1" Text="End" FontSize="12" VerticalAlignment="Center"/>
-                    <TextBox x:Name="EndBox" FontSize="12" Grid.Row="1" Grid.Column="1" PlaceholderText="End of clip" TextChanged="Field_TextChanged" AutomationProperties.Name="End"/>
-                    <Button Grid.Row="1" Grid.Column="2" Content="Set to current" FontSize="12" Click="SetEnd_Click"/>
+                    <TextBox x:Name="StartBox" Header="Start" PlaceholderText="Start of clip" TextChanged="Field_TextChanged"/>
+                    <TextBox x:Name="EndBox" Grid.Column="1" Header="End" PlaceholderText="End of clip" TextChanged="Field_TextChanged"/>
+                    <Button Grid.Row="1" Content="Set to current" HorizontalAlignment="Stretch" Click="SetStart_Click" AutomationProperties.Name="Set start to current"/>
+                    <Button Grid.Row="1" Grid.Column="1" Content="Set to current" HorizontalAlignment="Stretch" Click="SetEnd_Click" AutomationProperties.Name="Set end to current"/>
                 </Grid>
                 <TextBlock x:Name="TrimError" Style="{StaticResource ErrorText}"/>
 
-                <Grid ColumnSpacing="6">
+                <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Size" FontSize="12" VerticalAlignment="Center"/>
-                    <TextBox x:Name="CustomSizeBox" FontSize="12" Grid.Column="1" Width="72" PlaceholderText="Other" TextChanged="CustomSizeBox_TextChanged" AutomationProperties.Name="Other size in MB"/>
-                    <TextBlock Grid.Column="2" Text="MB" FontSize="12" VerticalAlignment="Center"/>
+                    <!-- Tag is the size in MB; 0 is best quality. -->
+                    <ComboBox x:Name="SizeBox" Header="Size" HorizontalAlignment="Stretch" SelectionChanged="SizeBox_SelectionChanged">
+                        <ComboBoxItem Content="10 MB" Tag="10"/>
+                        <ComboBoxItem Content="25 MB" Tag="25"/>
+                        <ComboBoxItem Content="50 MB" Tag="50"/>
+                        <ComboBoxItem Content="Best quality" Tag="0"/>
+                        <ComboBoxItem x:Name="CustomSizeItem" Content="Other"/>
+                    </ComboBox>
+                    <TextBox x:Name="CustomSizeBox" Grid.Column="1" Header="MB" Width="96" Visibility="Collapsed" TextChanged="Field_TextChanged"/>
                 </Grid>
-                <!-- Tag is the size in MB; 0 is best quality. -->
-                <StackPanel x:Name="SizeButtons" Orientation="Horizontal" Spacing="4">
-                    <ToggleButton Content="10 MB" Tag="10" FontSize="12" Padding="8,5" Click="Size_Click"/>
-                    <ToggleButton Content="25 MB" Tag="25" FontSize="12" Padding="8,5" Click="Size_Click"/>
-                    <ToggleButton Content="50 MB" Tag="50" FontSize="12" Padding="8,5" Click="Size_Click"/>
-                    <ToggleButton Content="Best quality" Tag="0" FontSize="12" Padding="8,5" Click="Size_Click"/>
-                </StackPanel>
                 <TextBlock x:Name="SizeError" Style="{StaticResource ErrorText}"/>
 
-                <TextBlock Text="Save to" FontSize="12"/>
-                <Grid ColumnSpacing="6">
+                <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="PathBox" FontSize="12" TextChanged="Field_TextChanged" ToolTipService.ToolTip="{x:Bind PathBox.Text, Mode=OneWay}" AutomationProperties.Name="Save to"/>
-                    <Button Grid.Column="1" Content="..." Click="Browse_Click" AutomationProperties.Name="Choose file"/>
+                    <TextBox x:Name="PathBox" Header="Save to" TextChanged="Field_TextChanged" ToolTipService.ToolTip="{x:Bind PathBox.Text, Mode=OneWay}"/>
+                    <Button Grid.Column="1" Content="Browse" VerticalAlignment="Bottom" Click="Browse_Click"/>
                 </Grid>
                 <TextBlock x:Name="PathError" Style="{StaticResource ErrorText}"/>
             </StackPanel>

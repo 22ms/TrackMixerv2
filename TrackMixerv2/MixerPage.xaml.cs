@@ -38,8 +38,6 @@ namespace TrackMixerv2
         private bool suppressRatingSave;
         private long ratingValueChangedToken;
         private KeybindAction? _recordingKeybindAction;
-        private TextBlock? _recordingKeybindShortcutBlock;
-        private Border? _recordingKeybindCell;
         private readonly KeybindHoldRecordingState _holdRecordingState = new();
         private CancellationTokenSource? _holdModifierRecordingCts;
         private bool _mixerToolsInTransport;
@@ -252,104 +250,12 @@ namespace TrackMixerv2
             TransportRateAddBox.Text = string.Empty;
         }
 
-        private void RefreshTransportRatesList()
-        {
-            TransportRatesPanel.Children.Clear();
-
-            if (_editingTransportRates.Count == 0)
-                return;
-
-            double panelWidth = PreferencesContentPanel.ActualWidth;
-            if (panelWidth <= 0)
-                panelWidth = TransportRatesPanel.ActualWidth;
-            if (panelWidth <= 0)
-                panelWidth = 360;
-
-            const double chipWidth = 78;
-            int columns = Math.Clamp((int)Math.Floor(panelWidth / chipWidth), 3, 6);
-            int rows = (int)Math.Ceiling(_editingTransportRates.Count / (double)columns);
-
-            var grid = new Grid
-            {
-                ColumnSpacing = 6,
-                RowSpacing = 6,
-            };
-            for (int column = 0; column < columns; column++)
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            for (int row = 0; row < rows; row++)
-                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-            for (int index = 0; index < _editingTransportRates.Count; index++)
-            {
-                var chip = CreateTransportRateChip(_editingTransportRates[index]);
-                Grid.SetRow(chip, index / columns);
-                Grid.SetColumn(chip, index % columns);
-                grid.Children.Add(chip);
-            }
-
-            TransportRatesPanel.Children.Add(grid);
-        }
-
-        private Border CreateTransportRateChip(double rate)
-        {
-            bool isRequired = Math.Abs(rate - 1) < 0.001;
-
-            var chipGrid = new Grid
-            {
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            chipGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            chipGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            chipGrid.Children.Add(new TextBlock
-            {
-                Text = PlaybackRates.Format(rate),
-                FontFamily = new FontFamily("Consolas"),
-                FontSize = 12,
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Foreground = isRequired
-                    ? Application.Current.Resources["TextFillColorSecondaryBrush"] as Brush
-                    : Application.Current.Resources["TextFillColorPrimaryBrush"] as Brush,
-            });
-
-            if (!isRequired)
-            {
-                var removeButton = new Button
-                {
-                    Content = "×",
-                    Tag = rate,
-                    Padding = new Thickness(4, 0, 0, 0),
-                    MinWidth = 22,
-                    MinHeight = 22,
-                    FontSize = 12,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                };
-                removeButton.Click += RemoveTransportRate_Click;
-                Grid.SetColumn(removeButton, 1);
-                chipGrid.Children.Add(removeButton);
-            }
-
-            return new Border
-            {
-                Padding = new Thickness(8, 4, 6, 4),
-                CornerRadius = new CornerRadius(4),
-                Background = isRequired
-                    ? Application.Current.Resources["ControlFillColorDefaultBrush"] as Brush
-                    : Application.Current.Resources["ControlFillColorSecondaryBrush"] as Brush,
-                Opacity = isRequired ? 0.9 : 1,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Child = chipGrid,
-            };
-        }
+        private void RefreshTransportRatesList() =>
+            TransportRatesList.ItemsSource = _editingTransportRates.Select(rate => new TransportRateRow(rate)).ToList();
 
         private void RemoveTransportRate_Click(object sender, RoutedEventArgs e)
         {
             if (sender is not Button { Tag: double rate })
-                return;
-
-            if (Math.Abs(rate - 1) < 0.001)
                 return;
 
             _editingTransportRates.RemoveAll(item => Math.Abs(item - rate) < 0.001);
@@ -1675,8 +1581,6 @@ namespace TrackMixerv2
                 return true;
             }
 
-            if (_recordingKeybindShortcutBlock != null)
-                _recordingKeybindShortcutBlock.Text = KeybindFormatter.Format(chord);
             ClearKeybindRecordingState();
             return true;
         }
@@ -1702,164 +1606,62 @@ namespace TrackMixerv2
 
         private void RefreshKeybindList()
         {
-            const int columns = 2;
-            var items = KeybindStore.DisplayOrder;
-            int rows = (items.Count + columns - 1) / columns;
-
             ClearKeybindRecordingState();
-            KeybindListGrid.Children.Clear();
-            KeybindListGrid.RowDefinitions.Clear();
-            KeybindListGrid.ColumnDefinitions.Clear();
+            KeybindList.ItemsSource = KeybindStore.DisplayOrder.Select(item => new KeybindRow(item.Item1)).ToList();
+        }
 
-            for (int r = 0; r < rows; r++)
-                KeybindListGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            for (int c = 0; c < columns; c++)
-                KeybindListGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-            var dividerBrush = Application.Current.Resources["DividerStrokeColorDefaultBrush"] as Microsoft.UI.Xaml.Media.Brush;
-            // ControlFillColorSecondary is near white in the light theme, so the badge vanished there.
-            var badgeBrush = Application.Current.Resources["ControlAltFillColorQuarternaryBrush"] as Microsoft.UI.Xaml.Media.Brush;
-            for (int i = 0; i < items.Count; i++)
+        private void KeybindList_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            KeybindAction action = ((KeybindRow)e.ClickedItem).Action;
+            bool wasRecording = _recordingKeybindAction == action;
+            ClearKeybindRecordingState();
+            if (!wasRecording)
             {
-                (KeybindAction action, _) = items[i];
-                int row = i / columns;
-                int column = i % columns;
-
-                var labelBlock = new TextBlock
-                {
-                    Text = KeybindStore.GetActionLabel(action),
-                    FontSize = 11,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    TextWrapping = TextWrapping.NoWrap,
-                };
-
-                var shortcutBlock = new TextBlock
-                {
-                    Text = KeybindFormatter.Format(KeybindStore.Get(action)),
-                    FontSize = 11,
-                    FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas"),
-                    VerticalAlignment = VerticalAlignment.Center,
-                };
-                AutomationProperties.SetAutomationId(shortcutBlock, $"KeybindShortcut_{action}");
-
-                var shortcutBadge = new Border
-                {
-                    Background = badgeBrush,
-                    CornerRadius = new CornerRadius(4),
-                    Padding = new Thickness(6, 2, 6, 2),
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    Child = shortcutBlock,
-                };
-
-                var cellContent = new StackPanel
-                {
-                    Spacing = 4,
-                    Orientation = Orientation.Vertical,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    IsHitTestVisible = false,
-                };
-                cellContent.Children.Add(labelBlock);
-                cellContent.Children.Add(shortcutBadge);
-
-                bool isLastRow = row == rows - 1;
-                var cell = new Border
-                {
-                    Padding = new Thickness(10, 8, 10, 8),
-                    BorderBrush = dividerBrush,
-                    BorderThickness = new Thickness(column == 0 ? 0 : 1, row == 0 ? 0 : 1, 1, isLastRow ? 0 : 1),
-                    VerticalAlignment = VerticalAlignment.Stretch,
-                    Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                    Tag = action,
-                    Child = cellContent,
-                };
-                AutomationProperties.SetAutomationId(cell, $"KeybindCell_{action}");
-                ToolTipService.SetToolTip(cell, "Click to change shortcut");
-                cell.PointerPressed += KeybindCell_PointerPressed;
-                cell.PointerEntered += KeybindCell_PointerEntered;
-                cell.PointerExited += KeybindCell_PointerExited;
-
-                Grid.SetRow(cell, row);
-                Grid.SetColumn(cell, column);
-                KeybindListGrid.Children.Add(cell);
-            }
-        }
-
-        private void KeybindCell_PointerEntered(object sender, PointerRoutedEventArgs e)
-        {
-            if (sender is not Border cell || ReferenceEquals(cell, _recordingKeybindCell))
-                return;
-
-            cell.Background = Application.Current.Resources["ControlFillColorSecondaryBrush"] as Brush;
-        }
-
-        private void KeybindCell_PointerExited(object sender, PointerRoutedEventArgs e)
-        {
-            if (sender is not Border cell || ReferenceEquals(cell, _recordingKeybindCell))
-                return;
-
-            cell.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        }
-
-        private void KeybindCell_PointerPressed(object sender, PointerRoutedEventArgs e)
-        {
-            if (sender is not Border clickedCell || clickedCell.Tag is not KeybindAction action)
-                return;
-
-            e.Handled = true;
-
-            if (ReferenceEquals(clickedCell, _recordingKeybindCell))
-            {
-                CancelKeybindRecording();
-                return;
+                _recordingKeybindAction = action;
+                KeybindRecordingGate.Set(true);
+                KeybindRecordingCapture.IsHitTestVisible = true;
             }
 
-            CancelKeybindRecording();
-            _recordingKeybindAction = action;
-            _recordingKeybindCell = clickedCell;
-            _holdRecordingState.Reset();
-            KeybindRecordingGate.Set(true);
-            _recordingKeybindShortcutBlock = GetKeybindShortcutBlock(clickedCell);
-            if (_recordingKeybindShortcutBlock != null)
-                _recordingKeybindShortcutBlock.Text = "Press keys…";
-            clickedCell.Background = Application.Current.Resources["AccentFillColorDefaultBrush"] as Brush;
-            KeybindRecordingCapture.IsHitTestVisible = true;
-            KeybindRecordingCapture.Focus(FocusState.Programmatic);
+            // The list selects the clicked row and moves the focus on its own around this event.
+            dispatcherQueue.TryEnqueue(() =>
+            {
+                ShowKeybindRecording();
+                if (_recordingKeybindAction != null)
+                    KeybindRecordingCapture.Focus(FocusState.Programmatic);
+            });
         }
 
-        private static TextBlock? GetKeybindShortcutBlock(Border cell)
+        private void ShowKeybindRecording()
         {
-            if (cell.Child is not StackPanel stack || stack.Children.Count < 2)
-                return null;
-            if (stack.Children[1] is Border badge && badge.Child is TextBlock text)
-                return text;
-            return null;
+            KeybindRow? recording = null;
+            foreach (KeybindRow row in (KeybindList.ItemsSource as List<KeybindRow>) ?? [])
+            {
+                row.IsRecording = row.Action == _recordingKeybindAction;
+                if (row.IsRecording)
+                    recording = row;
+            }
+            KeybindList.SelectedItem = recording;
         }
 
         private void CancelKeybindRecording()
         {
-            if (_recordingKeybindAction == null)
-                return;
-
-            if (_recordingKeybindShortcutBlock != null)
-                _recordingKeybindShortcutBlock.Text = KeybindFormatter.Format(KeybindStore.Get(_recordingKeybindAction.Value));
-            ClearKeybindRecordingState();
+            if (_recordingKeybindAction != null)
+                ClearKeybindRecordingState();
         }
 
         private void ClearKeybindRecordingState()
         {
             KeybindRecordingGate.Set(false);
-            if (_recordingKeybindCell != null)
-                _recordingKeybindCell.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
             KeybindRecordingCapture.IsHitTestVisible = false;
             KeybindRecordingCapture.Text = string.Empty;
             _recordingKeybindAction = null;
-            _recordingKeybindShortcutBlock = null;
-            _recordingKeybindCell = null;
             _holdRecordingState.Reset();
             _holdModifierRecordingCts?.Cancel();
             _holdModifierRecordingCts?.Dispose();
             _holdModifierRecordingCts = null;
+            ShowKeybindRecording();
         }
+
         static bool IsKeyDown(VirtualKey key)
         {
             return InputKeyboardSource

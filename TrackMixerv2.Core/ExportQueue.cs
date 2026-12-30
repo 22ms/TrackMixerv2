@@ -64,6 +64,9 @@ public sealed class ExportJob(
         NotifyChanged();
     }
 
+    /// <summary>What screen readers call the row.</summary>
+    public override string ToString() => Title;
+
     // An empty name means every property changed.
     private void NotifyChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));
 }
