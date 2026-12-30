@@ -229,8 +229,6 @@ namespace TrackMixerv2
                 }
 
                 List<AudioTrack> audioTracks = mainItem.AudioTracks.ToList();
-                if (audioTracks.Count > 0)
-                    mainItem.AudioTracks.SelectedIndex = 0;
                 List<string> trackNames = audioTracks
                     .Select((track, index) => string.IsNullOrWhiteSpace(track.Name) ? $"Track {index + 1}" : track.Name)
                     .ToList();
@@ -248,8 +246,12 @@ namespace TrackMixerv2
                     .ToArray();
                 ReportPlaybackProblem(generation, filePath, video, audio, earlyFailure);
 
+                // Switching the track can make the video decoder fail near the end of the clip, so it
+                // is only done when this player's own audio is needed.
                 if (trackPlayers.Count > 0 && trackPlayers[0] != null)
                     mainPlayer.IsMuted = true;
+                else if (audioTracks.Count > 0)
+                    mainItem.AudioTracks.SelectedIndex = 0;
 
                 var timeline = new MediaTimelineController { ClockRate = PlaybackRate };
                 // Start/Pause/Resume change State asynchronously, so the transport follows the event.
