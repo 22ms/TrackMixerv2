@@ -688,26 +688,34 @@
                                             </StackPanel>
                                         </Grid>
                                     </Grid>
-                                    <StackPanel x:Name="FullscreenMixerToolsHost"
+                                    <StackPanel x:Name="LeftTools"
                                                 Orientation="Horizontal"
-                                                Spacing="4"
+                                                Spacing="12"
                                                 HorizontalAlignment="Left"
-                                                VerticalAlignment="Center"
-                                                Visibility="Collapsed"
-                                                IsHitTestVisible="True">
-                                        <StackPanel x:Name="FullscreenMixerToolsLeadingHost"
-                                                    Orientation="Horizontal"
-                                                    Spacing="4"
-                                                    VerticalAlignment="Center" />
-                                        <Border Width="1"
-                                                Height="24"
-                                                Margin="4,0"
-                                                VerticalAlignment="Center"
-                                                Background="{ThemeResource DividerStrokeColorDefault}" />
-                                        <StackPanel x:Name="FullscreenMixerToolsTrailingHost"
-                                                    Orientation="Horizontal"
-                                                    Spacing="6"
-                                                    VerticalAlignment="Center" />
+                                                VerticalAlignment="Center">
+                                        <Button x:Name="ExportButton"
+                                                AutomationProperties.AutomationId="ExportButton"
+                                                AutomationProperties.Name="Export"
+                                                Style="{ThemeResource AccentButtonStyle}"
+                                                ToolTipService.ToolTip="Export current clip with track mix">
+                                            <Grid>
+                                                <StackPanel Orientation="Horizontal"
+                                                            Spacing="6">
+                                                    <FontIcon Glyph="&#xE898;"
+                                                              FontSize="14" />
+                                                    <TextBlock Text="Export" />
+                                                </StackPanel>
+                                                <ProgressBar x:Name="ExportProgressBar"
+                                                             AutomationProperties.AutomationId="ExportProgressBar"
+                                                             AutomationProperties.Name="Export progress"
+                                                             VerticalAlignment="Bottom"
+                                                             Margin="0,0,0,-6"
+                                                             Visibility="Collapsed" />
+                                            </Grid>
+                                        </Button>
+                                        <!-- The rating, while the side panel is hidden. -->
+                                        <Border x:Name="RatingHost"
+                                                Visibility="Collapsed" />
                                     </StackPanel>
                                     <CommandBar x:Name="MediaControlsCommandBar"
                                                 Visibility="Collapsed"

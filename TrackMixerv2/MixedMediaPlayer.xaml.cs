@@ -66,6 +66,7 @@ namespace TrackMixerv2
         public event EventHandler? PlaybackStateChanged;
         public event EventHandler? FullScreenToggleRequested;
         public event EventHandler? SidePanelToggleRequested;
+        public event EventHandler? ExportRequested;
 
         public event EventHandler? ControlBarPinToggleRequested;
 
@@ -93,7 +94,7 @@ namespace TrackMixerv2
         private bool _isFullScreen;
         private double _sidePanelWidth;
         private bool _controlBarPinned = true;
-        private ControlAvailability _available = ControlAvailability.For(ClipState.Loading, false, true, true);
+        private ControlAvailability _available = ControlAvailability.For(ClipState.Loading, true, true);
 
         public MixedMediaPlayer()
         {
@@ -767,6 +768,7 @@ namespace TrackMixerv2
                 control.NextTrackButton.Click += (_, _) => PlayNextTrack();
             if (control.PreviousTrackButton != null)
                 control.PreviousTrackButton.Click += (_, _) => PlayPreviousTrack();
+            control.ExportButton.Click += (_, _) => ExportRequested?.Invoke(this, EventArgs.Empty);
             if (control.SidePanelButton != null)
                 control.SidePanelButton.Click += (_, _) => SidePanelToggleRequested?.Invoke(this, EventArgs.Empty);
             if (control.PinControlBarButton != null)

@@ -20,6 +20,7 @@ public sealed class PlaylistRow(string path)
 
     public string Path { get; } = path;
     public string Title { get; } = Helper.GetTitleFromPath(path);
+    public string DeleteLabel => $"Delete {Title}";
 
     /// <summary>Loaded on first use, which is when the row scrolls into view.</summary>
     public BitmapImage Thumbnail

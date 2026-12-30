@@ -71,11 +71,13 @@ public static class PlaylistIndexCache
         }
     }
 
-    public static void NotifyMediaDeleted(string filePath, bool subfolderOnly)
+    public static void NotifyMediaDeleted(string filePath)
     {
-        IReadOnlyList<string> scope = ResolveNotificationScope(filePath, subfolderOnly);
-        foreach (string folder in scope)
-            InvalidateChrono(folder);
+        lock (CacheLock)
+        {
+            foreach (string key in ChronoIndexes.Where(entry => entry.Value.PathToIndex.ContainsKey(filePath)).Select(entry => entry.Key).ToList())
+                ChronoIndexes.Remove(key);
+        }
 
         InvalidateRating();
         FileTimeCache.Remove(filePath);

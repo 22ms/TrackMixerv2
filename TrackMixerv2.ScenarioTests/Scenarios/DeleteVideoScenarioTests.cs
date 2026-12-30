@@ -71,7 +71,7 @@ public sealed class DeleteVideoScenarioTests : IDisposable
 
         PlaylistIndexCache.GetChrono(_library.RootPath);
         File.Delete(latest);
-        PlaylistIndexCache.NotifyMediaDeleted(latest, subfolderOnly: false);
+        PlaylistIndexCache.NotifyMediaDeleted(latest);
 
         PlaylistIndex rebuilt = PlaylistIndexCache.GetChrono(_library.RootPath);
 
@@ -92,7 +92,7 @@ public sealed class DeleteVideoScenarioTests : IDisposable
         Assert.Equal(first, target);
 
         File.Delete(latest);
-        PlaylistIndexCache.NotifyMediaDeleted(latest, subfolderOnly: false);
+        PlaylistIndexCache.NotifyMediaDeleted(latest);
         TrackMetadataStore.RemoveEntry(AppState.TRACK_METADATA, latest);
 
         Assert.False(File.Exists(latest));

@@ -32,9 +32,10 @@ namespace TrackMixerv2
         private FontIcon _playPauseSymbol = null!, _playPauseSymbolLeft = null!;
         public Button NextTrackButton = null!, PreviousTrackButton = null!;
         public StackPanel TrackVolumeFlyoutContent = null!;
-        public StackPanel FullscreenMixerToolsHost = null!;
-        public StackPanel FullscreenMixerToolsLeadingHost = null!;
-        public StackPanel FullscreenMixerToolsTrailingHost = null!;
+        public Button ExportButton = null!;
+        public Border RatingHost = null!;
+        private ProgressBar _exportProgressBar = null!;
+        private StackPanel _leftTools = null!;
         public Button SpeedSelectButton = null!;
         private AppBarButton _trackVolumeButton = null!;
         public AppBarButton FullScreenButton = null!;
@@ -77,9 +78,10 @@ namespace TrackMixerv2
             PreviousTrackButton = (Button)GetTemplateChild("PreviousTrackButton");
             _trackVolumeButton = (AppBarButton)GetTemplateChild("TrackVolumeButton");
             TrackVolumeFlyoutContent = (StackPanel)GetTemplateChild("TrackVolumeFlyoutContent");
-            FullscreenMixerToolsHost = (StackPanel)GetTemplateChild("FullscreenMixerToolsHost");
-            FullscreenMixerToolsLeadingHost = (StackPanel)GetTemplateChild("FullscreenMixerToolsLeadingHost");
-            FullscreenMixerToolsTrailingHost = (StackPanel)GetTemplateChild("FullscreenMixerToolsTrailingHost");
+            ExportButton = (Button)GetTemplateChild("ExportButton");
+            RatingHost = (Border)GetTemplateChild("RatingHost");
+            _exportProgressBar = (ProgressBar)GetTemplateChild("ExportProgressBar");
+            _leftTools = (StackPanel)GetTemplateChild("LeftTools");
             SpeedSelectButton = (Button)GetTemplateChild("SpeedSelectButton");
             _speedSelectFlyoutContent = (StackPanel)GetTemplateChild("SpeedSelectFlyoutContent");
             PlaybackRateSlider = (Slider)GetTemplateChild("PlaybackRateSlider");
@@ -89,10 +91,10 @@ namespace TrackMixerv2
             PinControlBarButton = (AppBarButton)GetTemplateChild("PinControlBarButton");
             PinControlBarSymbol = (FontIcon)GetTemplateChild("PinControlBarSymbol");
             _transportCommandsRoot = (Grid)GetTemplateChild("TransportCommandsRoot");
-            if (_transportCommandsRoot != null && FullscreenMixerToolsHost != null)
+            if (_transportCommandsRoot != null && _leftTools != null)
             {
-                _transportCommandsRoot.SizeChanged += (_, __) => PlaceMixerTools();
-                FullscreenMixerToolsHost.SizeChanged += (_, __) => PlaceMixerTools();
+                _transportCommandsRoot.SizeChanged += (_, __) => PlaceLeftTools();
+                _leftTools.SizeChanged += (_, __) => PlaceLeftTools();
             }
             FullScreenSymbol = (FontIcon)GetTemplateChild("FullScreenSymbol");
 
@@ -104,16 +106,17 @@ namespace TrackMixerv2
         }
 
         /// <summary>The tools go left of the previous button, or below the buttons when they would cover them.</summary>
-        private void PlaceMixerTools()
+        private void PlaceLeftTools()
         {
             double rightOfPlay = _transportCommandsRoot.ColumnDefinitions[2].ActualWidth;
             double free = _transportCommandsRoot.ActualWidth - rightOfPlay - PlayPauseButton.ActualWidth * 2;
-            Grid.SetRow(FullscreenMixerToolsHost, FullscreenMixerToolsHost.ActualWidth <= free ? 0 : 1);
+            Grid.SetRow(_leftTools, _leftTools.ActualWidth <= free ? 0 : 1);
         }
 
         public void SetAvailability(ControlAvailability available)
         {
             Enable(available.Playback, PlayPauseButton, PlayPauseButtonOnLeft, ProgressSlider, SpeedSelectButton, _trackVolumeButton);
+            Enable(available.Clip, ExportButton);
             Enable(available.Previous, PreviousTrackButton);
             Enable(available.Next, NextTrackButton);
 
@@ -125,6 +128,16 @@ namespace TrackMixerv2
                         control.IsEnabled = enabled;
                 }
             }
+        }
+
+        /// <param name="percent">Null while nothing is exporting.</param>
+        public void SetExportProgress(double? percent)
+        {
+            if (_exportProgressBar == null)
+                return;
+
+            _exportProgressBar.Visibility = percent != null ? Visibility.Visible : Visibility.Collapsed;
+            _exportProgressBar.Value = percent ?? 0;
         }
 
         public void SetPlaying(bool playing)

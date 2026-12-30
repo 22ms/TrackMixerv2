@@ -526,6 +526,10 @@ namespace TrackMixerv2
 
         internal void CloseTabItem(TabViewItem tab) => CloseTab(tab);
 
+        internal bool IsOpenInOtherTab(string clip, MixerPage page) =>
+            TabView.TabItems.OfType<TabViewItem>().Any(tab => tab.Content is MixerPage other && other != page
+                && string.Equals(other.GetCurrentPath(), clip, StringComparison.OrdinalIgnoreCase));
+
         private void CloseTab(TabViewItem? tab)
         {
             if (tab == null)

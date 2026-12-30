@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -40,26 +41,15 @@ namespace TrackMixerv2
         private KeybindAction? _recordingKeybindAction;
         private readonly KeybindHoldRecordingState _holdRecordingState = new();
         private CancellationTokenSource? _holdModifierRecordingCts;
-        private bool _mixerToolsInTransport;
         private bool _isFullScreen;
         private bool _deleteConfirmed;
-        private TextBlock? _deleteButtonLabel;
-        private Thickness _exportButtonPadding;
-        private Thickness _deleteButtonPadding;
-        private HorizontalAlignment _exportHorizontalAlignment;
-        private HorizontalAlignment _deleteHorizontalAlignment;
-        private double _exportMinWidth;
-        private double _deleteMinWidth;
-        private double _ratingSliderWidth;
-        private double _ratingSliderMinWidth;
-        private double _ratingSliderMaxWidth;
-        private double _ratingControlsMinWidth;
         bool syncingSuppressRootFolderPromptCheckBox;
         private readonly List<double> _editingTransportRates = new();
         private bool _deleteFlyoutWasPlaying;
+        private Button? _deleteAnchor;
         private const double MinimumWidthForSidePanel = 780;
         private int _playlistRefresh;
-        private List<PlaylistRow> _playlistRows = [];
+        private ObservableCollection<PlaylistRow> _playlistRows = [];
         private (string Clip, int Index) _followedClip;
         private bool _openedFromPlaylist;
         private ExportForm? _exportForm;
@@ -79,6 +69,7 @@ namespace TrackMixerv2
             MixedMediaPlayer.Loaded += MixedMediaPlayer_Loaded;
             MixedMediaPlayer.FullScreenToggleRequested += MixedMediaPlayer_FullScreenToggleRequested;
             MixedMediaPlayer.SidePanelToggleRequested += MixedMediaPlayer_SidePanelToggleRequested;
+            MixedMediaPlayer.ExportRequested += MixedMediaPlayer_ExportRequested;
             MixedMediaPlayer.ControlBarPinToggleRequested += MixedMediaPlayer_ControlBarPinToggleRequested;
             MixedMediaPlayer.ControlBarSizeChanged += MixedMediaPlayer_ControlBarSizeChanged;
             MixedMediaPlayer.MediaOpening += MixedMediaPlayer_MediaOpening;
@@ -399,129 +390,19 @@ namespace TrackMixerv2
                 CancelKeybindRecording();
             SidePanel.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
             MixedMediaPlayer.SetSidePanelWidth(collapsed ? 0 : SidePanel.Width, fits);
-            SetTransportToolsVisible(_isFullScreen || collapsed);
+            SetRatingInControlBar(_isFullScreen || collapsed);
         }
 
-        private void SetTransportToolsVisible(bool visible)
+        private void SetRatingInControlBar(bool inControlBar)
         {
-            var control = MixedMediaPlayer?.customMixedMediaPlayerControl;
-            if (control?.FullscreenMixerToolsHost == null)
+            Border? barHost = MixedMediaPlayer?.customMixedMediaPlayerControl?.RatingHost;
+            if (barHost == null)
                 return;
 
-            if (visible && !_mixerToolsInTransport)
-                MoveMixerToolsToTransport(control);
-            else if (!visible && _mixerToolsInTransport)
-                RestoreMixerToolsToSidePanel();
-        }
-
-        private void MoveMixerToolsToTransport(MixedMediaPlayerControl control)
-        {
-            _deleteButtonLabel ??= GetButtonLabel(DeleteVideoButton);
-
-            ExportDeleteRow.Children.Remove(ExportButton);
-            ExportDeleteRow.Children.Remove(DeleteVideoButton);
-            MixerToolsGrid.Children.Remove(RatingControlsGrid);
-
-            control.FullscreenMixerToolsLeadingHost.Children.Add(ExportButton);
-            control.FullscreenMixerToolsLeadingHost.Children.Add(DeleteVideoButton);
-            control.FullscreenMixerToolsTrailingHost.Children.Add(RatingControlsGrid);
-
-            control.FullscreenMixerToolsHost.Visibility = Visibility.Visible;
-            ApplyFullscreenCompactStyles();
-            _mixerToolsInTransport = true;
-            UpdateExportDisplay();
-        }
-
-        private void RestoreMixerToolsToSidePanel()
-        {
-            var control = MixedMediaPlayer?.customMixedMediaPlayerControl;
-            if (control == null)
-                return;
-
-            control.FullscreenMixerToolsLeadingHost.Children.Remove(ExportButton);
-            control.FullscreenMixerToolsLeadingHost.Children.Remove(DeleteVideoButton);
-            control.FullscreenMixerToolsTrailingHost.Children.Remove(RatingControlsGrid);
-
-            ExportDeleteRow.Children.Add(ExportButton);
-            Grid.SetColumn(ExportButton, 0);
-            ExportDeleteRow.Children.Add(DeleteVideoButton);
-            Grid.SetColumn(DeleteVideoButton, 1);
-
-            MixerToolsGrid.Children.Add(RatingControlsGrid);
-
-            control.FullscreenMixerToolsHost.Visibility = Visibility.Collapsed;
-            RestoreFullscreenCompactStyles();
-            _mixerToolsInTransport = false;
-            UpdateExportDisplay();
-        }
-
-        private static TextBlock? GetButtonLabel(Button button)
-        {
-            if (button.Content is StackPanel stackPanel
-                && stackPanel.Children.Count > 1
-                && stackPanel.Children[1] is TextBlock label)
-            {
-                return label;
-            }
-
-            return null;
-        }
-
-        private void ApplyFullscreenCompactStyles()
-        {
-            _exportButtonPadding = ExportButton.Padding;
-            _exportHorizontalAlignment = ExportButton.HorizontalAlignment;
-            _exportMinWidth = ExportButton.MinWidth;
-            ExportButton.Padding = new Thickness(8);
-            ExportButton.HorizontalAlignment = HorizontalAlignment.Center;
-            ExportButton.VerticalAlignment = VerticalAlignment.Center;
-            ExportButton.MinWidth = 36;
-            ExportButton.MinHeight = 36;
-            ExportButtonLabel.Visibility = Visibility.Collapsed;
-
-            _deleteButtonPadding = DeleteVideoButton.Padding;
-            _deleteHorizontalAlignment = DeleteVideoButton.HorizontalAlignment;
-            _deleteMinWidth = DeleteVideoButton.MinWidth;
-            DeleteVideoButton.Padding = new Thickness(8);
-            DeleteVideoButton.HorizontalAlignment = HorizontalAlignment.Center;
-            DeleteVideoButton.VerticalAlignment = VerticalAlignment.Center;
-            DeleteVideoButton.MinWidth = 36;
-            DeleteVideoButton.MinHeight = 36;
-            if (_deleteButtonLabel != null)
-                _deleteButtonLabel.Visibility = Visibility.Collapsed;
-
-            _ratingSliderWidth = RatingSlider.Width;
-            _ratingSliderMinWidth = RatingSlider.MinWidth;
-            _ratingSliderMaxWidth = RatingSlider.MaxWidth;
-            _ratingControlsMinWidth = RatingControlsGrid.MinWidth;
-            RatingSlider.Width = 112;
-            RatingSlider.MinWidth = 96;
-            RatingSlider.MaxWidth = 128;
-            RatingControlsGrid.MinWidth = 140;
-        }
-
-        private void RestoreFullscreenCompactStyles()
-        {
-            ExportButton.Padding = _exportButtonPadding;
-            ExportButton.HorizontalAlignment = _exportHorizontalAlignment;
-            ExportButton.MinWidth = _exportMinWidth;
-            ExportButton.MinHeight = 0;
-            ExportButton.VerticalAlignment = VerticalAlignment.Stretch;
-            ExportButtonLabel.Visibility = Visibility.Visible;
-
-            DeleteVideoButton.Padding = _deleteButtonPadding;
-            DeleteVideoButton.HorizontalAlignment = _deleteHorizontalAlignment;
-            DeleteVideoButton.MinWidth = _deleteMinWidth;
-            DeleteVideoButton.MinHeight = 0;
-            DeleteVideoButton.VerticalAlignment = VerticalAlignment.Stretch;
-            if (_deleteButtonLabel != null)
-                _deleteButtonLabel.Visibility = Visibility.Visible;
-
-            RatingSlider.Width = _ratingSliderWidth;
-            RatingSlider.MinWidth = _ratingSliderMinWidth;
-            RatingSlider.MaxWidth = _ratingSliderMaxWidth;
-            RatingControlsGrid.MinWidth = _ratingControlsMinWidth;
-
+            (inControlBar ? PanelRatingHost : barHost).Child = null;
+            (inControlBar ? barHost : PanelRatingHost).Child = RatingControlsGrid;
+            barHost.Visibility = inControlBar ? Visibility.Visible : Visibility.Collapsed;
+            RatingSlider.Width = inControlBar ? 112 : double.NaN;
         }
 
         private async void OpenLink_Click(object sender, RoutedEventArgs e)
@@ -534,7 +415,7 @@ namespace TrackMixerv2
         }
         private void DeleteConfirmationFlyout_Opened(object sender, object e)
         {
-            _deleteFlyoutWasPlaying = PauseMediaIfPlaying();
+            _deleteFlyoutWasPlaying = DeleteTargetIsCurrent && PauseMediaIfPlaying();
         }
 
         // Polled on the UI thread: key state is per input thread, and only the visible tab may
@@ -596,16 +477,90 @@ namespace TrackMixerv2
 
         private async void DeleteVideoConfirmation_Click(object sender, RoutedEventArgs e)
         {
-            // An export of this clip can start from another tab while the question is open.
-            _deleteConfirmed = Available.Delete;
+            if (_deleteAnchor?.Tag is not PlaylistRow row)
+                return;
+
+            bool current = IsCurrentClip(row.Path);
+            // An export of the clip can start while the question is open, and another tab can open it.
+            bool allowed = CanDelete(row.Path);
+            _deleteConfirmed = allowed && current;
             DeleteConfirmationFlyout.Hide();
-            if (!_deleteConfirmed)
+            if (!allowed)
                 return;
 
+            if (current)
+                await DeleteCurrentClipAsync();
+            else
+                await DeleteOtherClipAsync(row);
+        }
+
+        private bool DeleteTargetIsCurrent => _deleteAnchor?.Tag is PlaylistRow row && IsCurrentClip(row.Path);
+
+        /// <summary>Not while an export or another tab still needs the file.</summary>
+        private bool CanDelete(string clip) =>
+            _clipState != ClipState.Deleting
+            && !MainWindow.Exports.IsExporting(clip)
+            && MainWindow.Instance?.IsOpenInOtherTab(clip, this) != true;
+
+        private void PlaylistRow_PointerEntered(object sender, PointerRoutedEventArgs e)
+        {
+            Button button = GetDeleteButton(sender);
+            button.IsEnabled = CanDelete(((PlaylistRow)button.Tag).Path);
+            button.Opacity = 1;
+        }
+
+        private void PlaylistRow_PointerExited(object sender, PointerRoutedEventArgs e)
+        {
+            Button button = GetDeleteButton(sender);
+            if (button != _deleteAnchor)
+                button.Opacity = 0;
+        }
+
+        private static Button GetDeleteButton(object row) => ((Grid)row).Children.OfType<Button>().Single();
+
+        private void DeleteRow_Click(object sender, RoutedEventArgs e)
+        {
+            var button = (Button)sender;
+            var row = (PlaylistRow)button.Tag;
+            if (!CanDelete(row.Path))
+                return;
+
+            _deleteAnchor = button;
+            DeleteQuestion.Text = $"Move \"{row.Title}\" to the recycle bin?";
+            DeleteConfirmationFlyout.ShowAt(button);
+        }
+
+        private async Task DeleteOtherClipAsync(PlaylistRow row)
+        {
+            try
+            {
+                if (File.Exists(row.Path) && !RecycleBin.TrySend(row.Path))
+                    return;
+
+                await ForgetDeletedClipAsync(row.Path);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"Deleting '{row.Path}' failed: {ex}");
+            }
+        }
+
+        private async Task ForgetDeletedClipAsync(string clip)
+        {
+            PlaylistIndexCache.NotifyMediaDeleted(clip);
+            // Taken out by itself, because a new list would start at the top again.
+            if (_playlistRows.FirstOrDefault(row => string.Equals(row.Path, clip, StringComparison.OrdinalIgnoreCase)) is { } deleted)
+                _playlistRows.Remove(deleted);
+            _followedClip = (path, CurrentRowIndex);
+            _openedFromPlaylist = true;
+            RefreshPlaylist();
+            TrackMetadataStore.RemoveEntry(AppState.TRACK_METADATA, clip);
+            await TrackMetadataStore.PersistAsync(AppState.TRACK_METADATA, AppState.TrackMetadataJson);
+        }
+
+        private async Task DeleteCurrentClipAsync()
+        {
             string deletedPath = path;
-            if (string.IsNullOrWhiteSpace(deletedPath))
-                return;
-
             SetClipState(ClipState.Deleting);
             foreach (Slider slider in VolumeSliders.Concat(FlyoutVolumeSliders))
                 slider.IsEnabled = false;
@@ -629,10 +584,7 @@ namespace TrackMixerv2
                     return;
                 }
 
-                PlaylistIndexCache.NotifyMediaDeleted(deletedPath, config.SubfolderOnly);
-                TrackMetadataStore.RemoveEntry(AppState.TRACK_METADATA, deletedPath);
-                await TrackMetadataStore.PersistAsync(AppState.TRACK_METADATA, AppState.TrackMetadataJson);
-
+                await ForgetDeletedClipAsync(deletedPath);
                 FinishDelete(targetPath);
             }
             catch (Exception ex)
@@ -664,7 +616,7 @@ namespace TrackMixerv2
         }
 
         private ControlAvailability Available =>
-            ControlAvailability.For(_clipState, MainWindow.Exports.IsExporting(path), _hasPrevious, _hasNext);
+            ControlAvailability.For(_clipState, _hasPrevious, _hasNext);
 
         internal bool CanStartExport => Available.StartExport;
 
@@ -680,10 +632,8 @@ namespace TrackMixerv2
         {
             ControlAvailability available = Available;
             MixedMediaPlayer.SetAvailability(available);
-            ExportButton.IsEnabled = available.Clip;
             ExportFlyout.IsEnabled = available.Clip;
             RatingSlider.IsEnabled = available.Clip;
-            DeleteVideoButton.IsEnabled = available.Delete;
             OpenFileFlyout.IsEnabled = available.Open;
             PlaylistItems.IsEnabled = available.Open;
         }
@@ -709,6 +659,9 @@ namespace TrackMixerv2
         }
         private void DeleteConfirmationFlyout_Closed(object sender, object e)
         {
+            if (_deleteAnchor != null)
+                _deleteAnchor.Opacity = 0;
+            _deleteAnchor = null;
             if (_deleteConfirmed)
             {
                 _deleteConfirmed = false;
@@ -769,7 +722,7 @@ namespace TrackMixerv2
             {
                 // Clips that stay in the list keep their image.
                 var known = _playlistRows.ToDictionary(row => row.Path, StringComparer.OrdinalIgnoreCase);
-                _playlistRows = clips.Select(clip => known.GetValueOrDefault(clip) ?? new PlaylistRow(clip)).ToList();
+                _playlistRows = new(clips.Select(clip => known.GetValueOrDefault(clip) ?? new PlaylistRow(clip)));
                 PlaylistItems.ItemsSource = _playlistRows;
             }
             MarkCurrentClip();
@@ -780,7 +733,7 @@ namespace TrackMixerv2
             PlaylistEmptyText.Visibility = clips.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        private int CurrentRowIndex => _playlistRows.FindIndex(row => IsCurrentClip(row.Path));
+        private int CurrentRowIndex => _playlistRows.ToList().FindIndex(row => IsCurrentClip(row.Path));
 
         private void MarkCurrentClip() => PlaylistItems.SelectedIndex = CurrentRowIndex;
 
@@ -1205,8 +1158,7 @@ namespace TrackMixerv2
 
         public void Dispose()
         {
-            if (_mixerToolsInTransport)
-                RestoreMixerToolsToSidePanel();
+            SetRatingInControlBar(false);
 
             _holdKeyTimer.Stop();
             _holdModifierRecordingCts?.Cancel();
@@ -1226,6 +1178,7 @@ namespace TrackMixerv2
             MixedMediaPlayer.Loaded -= MixedMediaPlayer_Loaded;
             MixedMediaPlayer.FullScreenToggleRequested -= MixedMediaPlayer_FullScreenToggleRequested;
             MixedMediaPlayer.SidePanelToggleRequested -= MixedMediaPlayer_SidePanelToggleRequested;
+            MixedMediaPlayer.ExportRequested -= MixedMediaPlayer_ExportRequested;
             MixedMediaPlayer.ControlBarPinToggleRequested -= MixedMediaPlayer_ControlBarPinToggleRequested;
             MixedMediaPlayer.ControlBarSizeChanged -= MixedMediaPlayer_ControlBarSizeChanged;
             MixedMediaPlayer.MediaOpening -= MixedMediaPlayer_MediaOpening;
@@ -1382,7 +1335,7 @@ namespace TrackMixerv2
                 MixedMediaPlayer.FastForward(seconds * 1000);
         }
 
-        private async void ExportButton_Click(object sender, RoutedEventArgs e)
+        private async void MixedMediaPlayer_ExportRequested(object? sender, EventArgs e)
         {
             if (MainWindow.Instance != null)
                 await MainWindow.Instance.ToggleExportFormAsync();
@@ -1424,11 +1377,7 @@ namespace TrackMixerv2
         {
             UpdateControls();
             ExportCard.Visibility = MainWindow.Exports.Jobs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-
-            // The card is hidden along with the side panel, so the small button takes over.
-            ExportJob? running = _mixerToolsInTransport ? MainWindow.Exports.Running : null;
-            ExportProgressBar.Visibility = running != null ? Visibility.Visible : Visibility.Collapsed;
-            ExportProgressBar.Value = running?.Percent ?? 0;
+            MixedMediaPlayer.customMixedMediaPlayerControl.SetExportProgress(MainWindow.Exports.Running?.Percent);
         }
 
         private void RemoveExport_Click(object sender, RoutedEventArgs e)

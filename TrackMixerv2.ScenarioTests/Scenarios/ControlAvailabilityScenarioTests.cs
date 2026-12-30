@@ -4,12 +4,12 @@ namespace TrackMixerv2.ScenarioTests.Scenarios;
 
 public sealed class ControlAvailabilityScenarioTests
 {
-    private static ControlAvailability For(ClipState state, bool exporting = false, bool hasPrevious = true, bool hasNext = true) =>
-        ControlAvailability.For(state, exporting, hasPrevious, hasNext);
+    private static ControlAvailability For(ClipState state, bool hasPrevious = true, bool hasNext = true) =>
+        ControlAvailability.For(state, hasPrevious, hasNext);
 
     [Fact]
     public void A_loaded_clip_has_every_control() =>
-        Assert.Equal(new ControlAvailability(true, true, true, true, true, true, true), For(ClipState.Ready));
+        Assert.Equal(new ControlAvailability(true, true, true, true, true, true), For(ClipState.Ready));
 
     [Fact]
     public void A_loading_clip_only_blocks_starting_an_export() =>
@@ -18,10 +18,6 @@ public sealed class ControlAvailabilityScenarioTests
     [Fact]
     public void An_unplayable_clip_only_blocks_playback() =>
         Assert.Equal(For(ClipState.Ready) with { Playback = false }, For(ClipState.Unplayable));
-
-    [Fact]
-    public void An_exporting_clip_only_blocks_delete() =>
-        Assert.Equal(For(ClipState.Ready) with { Delete = false }, For(ClipState.Ready, exporting: true));
 
     [Fact]
     public void Deleting_blocks_everything() =>
