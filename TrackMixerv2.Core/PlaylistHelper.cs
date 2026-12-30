@@ -205,31 +205,13 @@ public class PlaylistHelper
             ? PlaylistIndexCache.GetRating(scope, playlistConfig.TimeSpan)
             : PlaylistIndexCache.GetChronoOrRebuild(scope, currentFile);
 
-    /// <summary>
-    /// Up to <paramref name="count"/> existing clips around the current one, in playlist order:
-    /// the previous clip, the current one and those that follow. Near the end of the playlist,
-    /// earlier clips fill the remaining places. Scans the disk, so keep it off the UI thread.
-    /// </summary>
-    public static IReadOnlyList<string> GetNearbyTracks(PlaylistConfig playlistConfig, string currentFile, int count)
+    /// <summary>Every existing clip in playlist order. Scans the disk, so keep it off the UI thread.</summary>
+    public static IReadOnlyList<string> GetClips(PlaylistConfig playlistConfig, string currentFile)
     {
         IReadOnlyList<string> scope = ResolveScopeFolders(playlistConfig, currentFile);
-        if (scope.Count == 0)
-            return [];
-
-        PlaylistIndex playlist = GetPlaylist(playlistConfig, scope, currentFile);
-        IReadOnlyList<string> paths = playlist.OrderedPaths;
-        if (!playlist.TryGetIndex(currentFile, out int currentIndex))
-            return paths.Where(File.Exists).Take(count).ToList();
-
-        List<string> following = paths.Skip(currentIndex + 1).Where(File.Exists).Take(count - 1).ToList();
-        int previousCount = Math.Max(1, count - 1 - following.Count);
-        IEnumerable<string> previous = Enumerable.Range(1, currentIndex)
-            .Select(offset => paths[currentIndex - offset])
-            .Where(File.Exists)
-            .Take(previousCount)
-            .Reverse();
-
-        return [.. previous.Append(paths[currentIndex]).Concat(following).Take(count)];
+        return scope.Count == 0
+            ? []
+            : GetPlaylist(playlistConfig, scope, currentFile).OrderedPaths.Where(File.Exists).ToList();
     }
 
     /// <summary>

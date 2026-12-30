@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -14,16 +13,12 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Windows.Storage;
-using Windows.Storage.FileProperties;
 using Windows.System;
 using Windows.UI.Core;
 using static TrackMixerv2.PlaylistHelper;
 
 namespace TrackMixerv2
 {
-    public sealed record PlaylistRow(string Path, string Title, bool IsCurrent, BitmapImage Thumbnail);
-
     public sealed partial class MixerPage : Page
     {
         Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue;
@@ -64,10 +59,11 @@ namespace TrackMixerv2
         bool syncingSuppressRootFolderPromptCheckBox;
         private readonly List<double> _editingTransportRates = new();
         private bool _deleteFlyoutWasPlaying;
-        private const int PlaylistRowCount = 5;
         private const double MinimumWidthForSidePanel = 780;
         private int _playlistRefresh;
         private List<PlaylistRow> _playlistRows = [];
+        private (string Clip, int Index) _followedClip;
+        private bool _openedFromPlaylist;
         private ExportForm? _exportForm;
         private Border? _exportFormHost;
         private ClipState _clipState = ClipState.Loading;
@@ -105,6 +101,7 @@ namespace TrackMixerv2
             ExportItems.ItemsSource = MainWindow.Exports.Jobs;
             MainWindow.Exports.Changed += Exports_Changed;
             UpdateExportDisplay();
+            PlaylistScroller.SizeChanged += (_, _) => FollowCurrentClip();
             Loaded += MixerPage_Loaded;
             SizeChanged += (_, _) =>
             {
@@ -121,6 +118,9 @@ namespace TrackMixerv2
             KeybindApplicator.ApplyToMixerPage(this);
             RefreshKeybindList();
             ApplyControlBarPinState();
+            // The list is back at the top when its tab is shown again.
+            _followedClip = default;
+            FollowCurrentClip();
             RefreshPlaylist();
             _holdKeyTimer.Start();
         }
@@ -781,7 +781,7 @@ namespace TrackMixerv2
             RatingSlider.IsEnabled = available.Clip;
             DeleteVideoButton.IsEnabled = available.Delete;
             OpenFileFlyout.IsEnabled = available.Open;
-            PlaylistItems.IsEnabled = available.Open;
+            PlaylistScroller.IsEnabled = available.Open;
         }
 
         private static async Task WaitUntilUnlockedAsync(string filePath)
@@ -844,12 +844,12 @@ namespace TrackMixerv2
 
             PlaylistConfig config = MixedMediaPlayer.PlaylistConfig;
             string current = path;
-            IReadOnlyList<string> nearby = [];
+            IReadOnlyList<string> clips = [];
             var neighbors = (Previous: true, Next: true);
             try
             {
-                (neighbors, nearby) = await Task.Run(() =>
-                    (GetNeighbors(config, current), GetNearbyTracks(config, current, PlaylistRowCount)));
+                (neighbors, clips) = await Task.Run(() =>
+                    (GetNeighbors(config, current), GetClips(config, current)));
             }
             catch (Exception ex)
             {
@@ -861,19 +861,46 @@ namespace TrackMixerv2
             (_hasPrevious, _hasNext) = neighbors;
             UpdateControls();
 
-            // Clips that stay in the list keep their image, so moving through it does not flicker.
-            var thumbnails = _playlistRows.ToDictionary(row => row.Path, row => row.Thumbnail, StringComparer.OrdinalIgnoreCase);
-            List<PlaylistRow> rows = nearby
-                .Select(clip => new PlaylistRow(
-                    clip,
-                    Helper.GetTitleFromPath(clip),
-                    IsCurrentClip(clip),
-                    thumbnails.GetValueOrDefault(clip) ?? LoadThumbnail(clip)))
-                .ToList();
-            if (!rows.SequenceEqual(_playlistRows))
-                PlaylistItems.ItemsSource = _playlistRows = rows;
-            PlaylistEmptyText.Text = nearby.Count > 0 ? "" : DescribeEmptyPlaylist();
-            PlaylistEmptyText.Visibility = nearby.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+            if (!clips.SequenceEqual(_playlistRows.Select(row => row.Path)))
+            {
+                // Clips that stay in the list keep their image.
+                var known = _playlistRows.ToDictionary(row => row.Path, StringComparer.OrdinalIgnoreCase);
+                _playlistRows = clips.Select(clip => known.GetValueOrDefault(clip) ?? new PlaylistRow(clip)).ToList();
+                PlaylistItems.ItemsSource = _playlistRows;
+            }
+            MarkCurrentClip();
+            FollowCurrentClip();
+            PlaylistEmptyText.Text = clips.Count > 0 ? "" : DescribeEmptyPlaylist();
+            PlaylistEmptyText.Visibility = clips.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void MarkCurrentClip()
+        {
+            foreach (PlaylistRow row in _playlistRows)
+                row.IsCurrent = IsCurrentClip(row.Path);
+        }
+
+        /// <summary>Scrolls only when the clip or its place in the list changed, so the list can be browsed meanwhile.</summary>
+        private void FollowCurrentClip()
+        {
+            // Nothing scrolls while the panel is hidden; SizeChanged comes back here.
+            if (PlaylistScroller.ActualHeight == 0 || _playlistRows.Count == 0)
+                return;
+
+            var followed = (path, _playlistRows.FindIndex(row => row.IsCurrent));
+            if (followed == _followedClip)
+                return;
+
+            _followedClip = followed;
+            PlaylistScroller.UpdateLayout();
+            double rowHeight = PlaylistScroller.MaxHeight / 5;
+            double top = _followedClip.Index * rowHeight;
+            double offset = PlaylistScroller.VerticalOffset;
+            bool visible = top >= offset && top + rowHeight <= offset + PlaylistScroller.ViewportHeight;
+            // Moving the list under the mouse would make a double-click open another clip.
+            if (!_openedFromPlaylist || !visible)
+                PlaylistScroller.ChangeView(null, Math.Max(0, top - rowHeight), null, disableAnimation: true);
+            _openedFromPlaylist = false;
         }
 
         private string DescribeEmptyPlaylist()
@@ -887,35 +914,15 @@ namespace TrackMixerv2
                 : "No clips found.";
         }
 
-        private static BitmapImage LoadThumbnail(string clip)
-        {
-            var image = new BitmapImage();
-            _ = FillAsync();
-            return image;
-
-            async Task FillAsync()
-            {
-                try
-                {
-                    StorageFile file = await StorageFile.GetFileFromPathAsync(clip);
-                    using StorageItemThumbnail thumbnail = await file.GetThumbnailAsync(ThumbnailMode.SingleItem, 160, ThumbnailOptions.ResizeThumbnail);
-                    // Without a frame Windows returns the icon of the file type.
-                    if (thumbnail?.Type == ThumbnailType.Image)
-                        await image.SetSourceAsync(thumbnail);
-                }
-                catch (Exception ex)
-                {
-                    Trace.WriteLine($"Loading the thumbnail of '{clip}' failed: {ex.Message}");
-                }
-            }
-        }
-
         private bool IsCurrentClip(string clip) => string.Equals(clip, path, StringComparison.OrdinalIgnoreCase);
 
         private void PlaylistRow_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button { Tag: string clip } && !IsCurrentClip(clip))
+            {
+                _openedFromPlaylist = true;
                 OpenNewMedia(clip);
+            }
         }
 
         private void PlaylistFilterTimeUnit_SelectionChanged(object sender, SelectionChangedEventArgs e) => ApplyPlaylistTime();
@@ -989,6 +996,7 @@ namespace TrackMixerv2
             LoadMetadata(openingPath);
             DetachVolumeControls();
             VideoTitle.Text = Helper.GetTitleFromPath(openingPath);
+            MarkCurrentClip();
             RefreshPlaylist();
             if (IsExportFormOpen)
                 _exportForm!.Load(openingPath);

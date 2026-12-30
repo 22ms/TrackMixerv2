@@ -47,7 +47,7 @@ public sealed class RatingPlaylistScenarioTests : IDisposable
 
         Assert.Equal(ratedHigh, await GetTrack(_config, unrated, Direction.Next));
         Assert.Null(await GetTrack(_config, unrated, Direction.Previous));
-        Assert.Equal([ratedHigh, ratedLow], GetNearbyTracks(_config, unrated, 5));
+        Assert.Equal([ratedHigh, ratedLow], GetClips(_config, unrated));
     }
 
     [Fact]

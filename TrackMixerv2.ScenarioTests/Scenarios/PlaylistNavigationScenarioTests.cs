@@ -99,44 +99,32 @@ public sealed class PlaylistNavigationScenarioTests : IDisposable
         Assert.Equal(first, await PlaylistHelper.GetTrack(config, latest, PlaylistHelper.Direction.Previous));
     }
 
-    [Theory]
-    [InlineData(0, "0,1,2,3,4")]
-    [InlineData(3, "2,3,4,5,6")]
-    [InlineData(6, "3,4,5,6,7")]
-    [InlineData(7, "3,4,5,6,7")]
-    public void Nearby_tracks_show_the_clips_around_the_current_one(int current, string expected)
-    {
-        string[] clips = AddClips(8);
-
-        Assert.Equal(expected, NearbyNames(clips[current]));
-    }
-
     [Fact]
-    public void Nearby_tracks_skip_missing_files()
+    public void Clips_are_all_listed_in_order_without_missing_files()
     {
         string[] clips = AddClips(8);
-        PlaylistIndexCache.GetChrono(_library.RootPath);
+        Assert.Equal("0,1,2,3,4,5,6,7", ClipNames(clips[3]));
+
         File.Delete(clips[2]);
         File.Delete(clips[4]);
-
-        Assert.Equal("1,3,5,6,7", NearbyNames(clips[3]));
+        Assert.Equal("0,1,3,5,6,7", ClipNames(clips[3]));
     }
 
     [Fact]
-    public void Nearby_tracks_of_a_clip_outside_the_playlist_start_at_the_first_clip()
+    public void Clips_are_listed_for_a_clip_outside_the_playlist()
     {
-        AddClips(8);
+        AddClips(3);
 
-        Assert.Equal("0,1,2,3,4", NearbyNames(@"C:\not-in-any-root\clip.mp4"));
+        Assert.Equal("0,1,2", ClipNames(@"C:\not-in-any-root\clip.mp4"));
     }
 
     [Fact]
-    public void Nearby_tracks_are_empty_without_root_folders()
+    public void No_clips_are_listed_without_root_folders()
     {
         string[] clips = AddClips(2);
         AppState.ROOT_FOLDERS = [];
 
-        Assert.Equal("", NearbyNames(clips[0]));
+        Assert.Equal("", ClipNames(clips[0]));
     }
 
     private string[] AddClips(int count)
@@ -147,10 +135,10 @@ public sealed class PlaylistNavigationScenarioTests : IDisposable
             .ToArray();
     }
 
-    private static string NearbyNames(string currentFile)
+    private static string ClipNames(string currentFile)
     {
         var config = new PlaylistHelper.PlaylistConfig(PlaylistHelper.PlaylistMode.Chrono, TimeSpan.FromDays(30), subfolderOnly: false);
-        return string.Join(",", PlaylistHelper.GetNearbyTracks(config, currentFile, 5).Select(Path.GetFileNameWithoutExtension));
+        return string.Join(",", PlaylistHelper.GetClips(config, currentFile).Select(Path.GetFileNameWithoutExtension));
     }
 
     public void Dispose()

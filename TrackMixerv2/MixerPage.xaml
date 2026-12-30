@@ -565,42 +565,46 @@
                                         </ComboBox>
                                     </StackPanel>
                                 </StackPanel>
-                                <ItemsControl x:Name="PlaylistItems" IsTabStop="False" AutomationProperties.AutomationId="PlaylistItems">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="local:PlaylistRow">
-                                            <Button Tag="{x:Bind Path}"
-                                                    Click="PlaylistRow_Click"
-                                                    IsTabStop="False"
-                                                    HorizontalAlignment="Stretch"
-                                                    HorizontalContentAlignment="Stretch"
-                                                    Background="Transparent"
-                                                    BorderThickness="0"
-                                                    Padding="6"
-                                                    AutomationProperties.Name="{x:Bind Title}"
-                                                    ToolTipService.ToolTip="{x:Bind Path}">
-                                                <Grid ColumnSpacing="8">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="3"/>
-                                                        <ColumnDefinition Width="64"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <Border Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                                            Visibility="{x:Bind IsCurrent}"/>
-                                                    <Grid Grid.Column="1" Height="36" Background="Black">
-                                                        <Image Source="{x:Bind Thumbnail}" Stretch="Uniform"/>
+                                <!-- Five rows. -->
+                                <ScrollViewer x:Name="PlaylistScroller" MaxHeight="240" IsTabStop="False" AutomationProperties.AutomationId="PlaylistItems">
+                                    <ItemsRepeater x:Name="PlaylistItems" VerticalCacheLength="0.5">
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="local:PlaylistRow">
+                                                <Button Tag="{x:Bind Path}"
+                                                        Click="PlaylistRow_Click"
+                                                        IsTabStop="False"
+                                                        HorizontalAlignment="Stretch"
+                                                        HorizontalContentAlignment="Stretch"
+                                                        Background="Transparent"
+                                                        BorderThickness="0"
+                                                        Height="48"
+                                                        Padding="6,6,14,6"
+                                                        AutomationProperties.Name="{x:Bind Title}"
+                                                        ToolTipService.ToolTip="{x:Bind Path}">
+                                                    <Grid ColumnSpacing="8">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="3"/>
+                                                            <ColumnDefinition Width="64"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                                                Visibility="{x:Bind IsCurrent, Mode=OneWay}"/>
+                                                        <Grid Grid.Column="1" Height="36" Background="Black">
+                                                            <Image Source="{x:Bind Thumbnail}" Stretch="Uniform"/>
+                                                        </Grid>
+                                                        <TextBlock Grid.Column="2"
+                                                                   Text="{x:Bind Title}"
+                                                                   FontSize="12"
+                                                                   VerticalAlignment="Center"
+                                                                   TextWrapping="Wrap"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   MaxLines="2"/>
                                                     </Grid>
-                                                    <TextBlock Grid.Column="2"
-                                                               Text="{x:Bind Title}"
-                                                               FontSize="12"
-                                                               VerticalAlignment="Center"
-                                                               TextWrapping="Wrap"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               MaxLines="2"/>
-                                                </Grid>
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                </ScrollViewer>
                                 <TextBlock x:Name="PlaylistEmptyText"
                                            AutomationProperties.AutomationId="PlaylistEmptyText"
                                            Visibility="Collapsed"
