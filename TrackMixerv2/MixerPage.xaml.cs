@@ -88,7 +88,7 @@ namespace TrackMixerv2
             PlaylistItems.SizeChanged += (_, _) =>
             {
                 FollowCurrentClip();
-                dispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdateCurrentClipButton);
+                QueueCurrentClipButtonUpdate();
             };
             PlaylistItems.Loaded += PlaylistItems_Loaded;
             Loaded += MixerPage_Loaded;
@@ -512,7 +512,7 @@ namespace TrackMixerv2
             MarkCurrentClip();
             FollowCurrentClip();
             // After the scrolling above took effect.
-            dispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdateCurrentClipButton);
+            QueueCurrentClipButtonUpdate();
             PlaylistEmptyText.Text = clips.Count > 0 ? "" : DescribeEmptyPlaylist();
             PlaylistEmptyText.Visibility = clips.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
             PlaylistAddFolderButton.Visibility = clips.Count == 0 && NeedsRootFolder ? Visibility.Visible : Visibility.Collapsed;
@@ -526,7 +526,7 @@ namespace TrackMixerv2
         {
             PlaylistItems.Loaded -= PlaylistItems_Loaded;
             if (MixedMediaPlayerControl.FindDescendant<ScrollViewer>(PlaylistItems) is ScrollViewer scroller)
-                scroller.ViewChanged += (_, _) => UpdateCurrentClipButton();
+                scroller.ViewChanged += (_, _) => QueueCurrentClipButtonUpdate();
         }
 
         /// <summary>Scrolls only when the clip or its place in the list changed, so the list can be browsed meanwhile.</summary>
@@ -554,6 +554,10 @@ namespace TrackMixerv2
         /// <summary>Leaves the row before it visible too.</summary>
         private void ScrollToRow(int index) =>
             PlaylistItems.ScrollIntoView(_playlistRows[Math.Max(0, index - 1)], ScrollIntoViewAlignment.Leading);
+
+        // Right after a long jump the list reports no visible rows.
+        private void QueueCurrentClipButtonUpdate() =>
+            dispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdateCurrentClipButton);
 
         private void UpdateCurrentClipButton()
         {

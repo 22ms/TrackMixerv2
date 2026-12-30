@@ -37,7 +37,7 @@
     <Grid x:Name="PageRootGrid" x:FieldModifier="public" Padding="0,12,0,0" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" Background="{ThemeResource LayerFillColorDefault}" AllowDrop="True">
 
         <ContentDialog x:Name="RootFoldersDialog"
-                       Title="Root folders"
+                       Title="Root Folders"
                        PrimaryButtonText="Close"
                        DefaultButton="Primary">
             <StackPanel Spacing="12" MinWidth="420">
@@ -237,25 +237,7 @@
                         <Border Style="{StaticResource PanelListCard}">
                             <StackPanel>
                                 <StackPanel Padding="8" Spacing="8">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,-8">
-                                            <TextBlock Text="Playlist" VerticalAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
-                                            <Button Click="RootFoldersButton_Click"
-                                                    Style="{StaticResource SubtleButtonStyle}"
-                                                    AutomationProperties.AutomationId="RootFoldersButton"
-                                                    AutomationProperties.Name="Root folders"
-                                                    ToolTipService.ToolTip="Root folders">
-                                                <FontIcon Glyph="&#xE8B7;" FontSize="14"/>
-                                            </Button>
-                                        </StackPanel>
-                                        <HyperlinkButton x:Name="CurrentClipButton"
-                                                         AutomationProperties.AutomationId="CurrentClipButton"
-                                                         Content="Back to current clip"
-                                                         Click="CurrentClipButton_Click"
-                                                         Visibility="Collapsed"
-                                                         HorizontalAlignment="Right"
-                                                         Margin="0,-8,-11,-8"/>
-                                    </Grid>
+                                    <TextBlock Text="Playlist" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
                                     <Grid ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -271,7 +253,7 @@
                                         </ComboBox>
                                         <CheckBox x:Name="PlaylistSubfolderToggle"
                                                   Grid.Column="1"
-                                                  Content="This folder only"
+                                                  Content="Current folder only"
                                                   ToolTipService.ToolTip="Only clips in the folder of the current clip, including its subfolders"/>
                                     </Grid>
                                     <Grid x:Name="PlaylistFilterTime"
@@ -300,25 +282,6 @@
                                             <x:String>weeks</x:String>
                                             <x:String>months</x:String>
                                             <x:String>years</x:String>
-                                        </ComboBox>
-                                    </Grid>
-                                    <Grid ColumnSpacing="8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="When a clip ends" VerticalAlignment="Center"/>
-                                        <!-- In the order of AutoplayMode. -->
-                                        <ComboBox x:Name="AutoplayModeBox"
-                                                  Grid.Column="1"
-                                                  AutomationProperties.AutomationId="AutoplayModeBox"
-                                                  AutomationProperties.Name="When a clip ends"
-                                                  HorizontalAlignment="Stretch"
-                                                  SelectedIndex="0"
-                                                  SelectionChanged="AutoplayModeBox_SelectionChanged">
-                                            <x:String>Stop</x:String>
-                                            <x:String>Play next</x:String>
-                                            <x:String>Play previous</x:String>
                                         </ComboBox>
                                     </Grid>
                                 </StackPanel>
@@ -391,6 +354,39 @@
                                         Click="AddRootFolderButton_Click"
                                         Visibility="Collapsed"
                                         Margin="8,0,8,8"/>
+                                <StackPanel Padding="8" Spacing="8">
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="When a clip ends" VerticalAlignment="Center"/>
+                                        <!-- In the order of AutoplayMode. -->
+                                        <ComboBox x:Name="AutoplayModeBox"
+                                                  Grid.Column="1"
+                                                  AutomationProperties.AutomationId="AutoplayModeBox"
+                                                  AutomationProperties.Name="When a clip ends"
+                                                  HorizontalAlignment="Stretch"
+                                                  SelectedIndex="0"
+                                                  SelectionChanged="AutoplayModeBox_SelectionChanged">
+                                            <x:String>Stop</x:String>
+                                            <x:String>Play next</x:String>
+                                            <x:String>Play previous</x:String>
+                                        </ComboBox>
+                                    </Grid>
+                                    <Grid>
+                                        <Button Content="Root Folders"
+                                                Click="RootFoldersButton_Click"
+                                                AutomationProperties.AutomationId="RootFoldersButton"/>
+                                        <HyperlinkButton x:Name="CurrentClipButton"
+                                                         AutomationProperties.AutomationId="CurrentClipButton"
+                                                         Content="Back to current clip"
+                                                         Click="CurrentClipButton_Click"
+                                                         Visibility="Collapsed"
+                                                         HorizontalAlignment="Right"
+                                                         Margin="0,0,-11,0"/>
+                                    </Grid>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 
