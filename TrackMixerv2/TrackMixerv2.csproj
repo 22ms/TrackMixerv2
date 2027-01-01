@@ -28,7 +28,7 @@
     <WindowsPackageType>MSIX</WindowsPackageType>
     <!--<WindowsPackageType>None</WindowsPackageType>-->
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+  <PropertyGroup>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
     <!-- Trimming turns this off; the audio track reader and the recycle bin need it. -->
@@ -73,6 +73,16 @@
     <Content Include="..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- The XAML compiler writes the full source path into the C# it generates, and PathMap does not reach it. -->
+  <Target Name="StripSourcePath" AfterTargets="MarkupCompilePass2" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_GeneratedXamlCode Include="$(IntermediateOutputPath)**\*.g.cs;$(IntermediateOutputPath)**\*.g.i.cs" />
+    </ItemGroup>
+    <WriteLinesToFile File="%(_GeneratedXamlCode.FullPath)"
+                      Lines="$([MSBuild]::Escape($([System.IO.File]::ReadAllText('%(_GeneratedXamlCode.FullPath)').Replace('$(MSBuildProjectDirectory)\', ''))))"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+  </Target>
   <Target Name="CheckFfmpeg" BeforeTargets="PrepareForBuild">
     <Error Condition="!Exists('ffmpeg\$(Platform)\ffmpeg.exe')" Text="ffmpeg\$(Platform)\ffmpeg.exe is missing. Build it with scripts/build-ffmpeg.sh TrackMixerv2/ffmpeg." />
   </Target>

@@ -40,25 +40,16 @@ focus indicator in all cases, causing confusing UX:
 
 ## Reproducible build
 
-**Status:** Tested once, not built. Lets anyone check that the Store version matches the
-public code.
+**Status:** Two Store packages of one commit, built in different folders, have the same files
+inside on x86, x64 and ARM64. `scripts/compare-packages.ps1` lists differing files.
+`.github/workflows/release.yml` builds and attests the Store package for every pushed version
+tag, `ffmpeg.exe` included.
 
-- Two x64 builds of one commit from different folders differed only in `TrackMixerv2.dll`
-  and the hash list that covers it. The XAML compiler writes the full source path into the
-  C# it generates. With the path stripped, all app files were identical.
-- The `.msix` itself never matches: the Store signs it, and the hash list is in a different
-  order on each build. Compare the files inside.
+**Still unchecked:**
 
-**What needs to be done:**
-
-- Add the build step that strips the path.
-- Pin the exact SDK in `global.json` (`latestFeature` allows newer ones) and add NuGet lock
-  files.
-- Write a script that compares two packages, or the installed Store version with a build,
-  and lists every file that differs.
-- Build releases on GitHub Actions from a version tag, with an artifact attestation, and
-  upload that exact package to the Store.
-- Check x86, ARM64, another machine, and whether the Store changes any inner files.
+- The release workflow has not run yet.
+- A build on another machine, `ffmpeg.exe` included.
+- Whether the Store changes any inner files.
 
 ## Fewer permissions
 
