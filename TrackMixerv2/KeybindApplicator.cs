@@ -31,41 +31,78 @@ public static class KeybindApplicator
             new KeyEventHandler((sender, args) => HandleMainWindowKeyUp(window, args)),
             true);
 
-        // Tab key interceptor — belt-and-suspenders alongside the GettingFocus guard below.
-        window.RootGrid.AddHandler(
-            UIElement.KeyDownEvent,
-            new KeyEventHandler((_, args) =>
-            {
-                if (args.Key == VirtualKey.Tab)
-                    args.Handled = true;
-            }),
-            true);
-
-        // Blanket focus guard: no slider, button or tab header may take keyboard focus on
-        // click, or Space/arrows would go to it instead of the player. Text inputs, dialogs
-        // and flyout/menu content keep normal focus. Leaving a text input moves focus to an
-        // inert sink instead of being cancelled; cancelling trapped focus in the box forever
-        // and the box swallowed every playback key until restart.
-        // See BACKLOG.md for the plan to replace this with a proper focus model.
+        // A click never takes keyboard focus, or Space and the arrows would go to the clicked
+        // control instead of the player. Tab and screen readers do move it. FocusSink stands for
+        // "the keys belong to the player".
         FocusManager.GettingFocus += (_, e) =>
         {
-            if (IsTextInput(e.NewFocusedElement) || ReferenceEquals(e.NewFocusedElement, window.FocusSink))
+            if (e.FocusState != FocusState.Pointer || KeepsOwnFocus(e.NewFocusedElement))
                 return;
 
-            if (IsInsideDialogOrPopup(e.NewFocusedElement as DependencyObject))
-                return;
-
-            if (IsTextInput(e.OldFocusedElement) && e.TrySetNewFocusedElement(window.FocusSink))
-                return;
-
-            e.TryCancel();
+            if (ReferenceEquals(e.OldFocusedElement, window.FocusSink) || !e.TrySetNewFocusedElement(window.FocusSink))
+                e.TryCancel();
         };
+
+        FocusManager.GotFocus += (_, e) =>
+        {
+            // Keeps the sink out of the Tab order.
+            window.FocusSink.IsTabStop = ReferenceEquals(e.NewFocusedElement, window.FocusSink);
+
+            // Screen readers focus without a focus ring.
+            if (e.NewFocusedElement is Control { FocusState: FocusState.Programmatic } control
+                && !ReferenceEquals(control, window.FocusSink)
+                && !KeepsOwnFocus(control))
+                control.Focus(FocusState.Keyboard);
+        };
+
+        // Nothing in a hidden control bar can take focus.
+        window.RootGrid.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key == VirtualKey.Tab)
+                window.ActiveMixerPage?.MixedMediaPlayer.customMixedMediaPlayerControl.Show();
+        };
+
+        // On release, because a button that loses focus while pressed does not click.
+        window.RootGrid.AddHandler(
+            UIElement.PointerReleasedEvent,
+            new PointerEventHandler((_, args) =>
+            {
+                if (!TryGiveKeysToPlayer(window) && ClickedOutsideTextBox(window, args))
+                    window.GiveKeysToPlayer();
+            }),
+            true);
 
         _mainWindowHooked = true;
     }
 
-    private static bool IsTextInput(DependencyObject? element) =>
-        element is TextBox or AutoSuggestBox or PasswordBox or NumberBox;
+    /// <summary>Text boxes, dialogs and flyouts take focus from a click too.</summary>
+    private static bool KeepsOwnFocus(DependencyObject? element) =>
+        element is TextBox or AutoSuggestBox or PasswordBox or NumberBox || IsInsideDialogOrPopup(element);
+
+    private static bool ClickedOutsideTextBox(MainWindow window, PointerRoutedEventArgs args)
+    {
+        if (FocusManager.GetFocusedElement(window.RootGrid.XamlRoot) is not TextBox textBox || IsInsideDialogOrPopup(textBox))
+            return false;
+
+        for (var element = args.OriginalSource as DependencyObject; element != null; element = VisualTreeHelper.GetParent(element))
+        {
+            if (element == textBox)
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryGiveKeysToPlayer(MainWindow window)
+    {
+        if (FocusManager.GetFocusedElement(window.RootGrid.XamlRoot) is not Control focused
+            || ReferenceEquals(focused, window.FocusSink)
+            || KeepsOwnFocus(focused))
+            return false;
+
+        window.GiveKeysToPlayer();
+        return true;
+    }
 
     private static bool IsInsideDialogOrPopup(DependencyObject? element)
     {
@@ -148,31 +185,12 @@ public static class KeybindApplicator
     }
 
     /// <summary>
-    /// Routes media keybinds to the active MixerPage using a permissive focus policy.
+    /// Routes media keybinds to the active MixerPage.
     /// This runs at the window level so keys work even when the TabView header has focus.
     /// </summary>
     private static void TryDispatchGlobalMediaKey(MainWindow window, KeyRoutedEventArgs args)
     {
-        if (window.ActiveMixerPage == null || KeybindRecordingGate.IsRecording)
-            return;
-
-        if (IsModifierKey(args.Key))
-            return;
-
-        DependencyObject? focused = FocusManager.GetFocusedElement(window.RootGrid.XamlRoot) as DependencyObject;
-        FocusedControlKind kind = focused == null
-            ? FocusedControlKind.None
-            : KeybindFocusPolicy.Classify(focused);
-
-        int modifiers = KeybindChordCapture.GetCurrentModifiers();
-
-        // If a child element already handled the event (e.g. the page-level keybind
-        // handler dispatched PlayPause first), skip — the debounce in PlayPauseFromKeybind
-        // would catch a double-dispatch anyway, but it is cleaner not to re-enter.
-        if (args.Handled)
-            return;
-
-        if (KeybindFocusRules.ShouldDeferGlobalMediaKeybind(kind, (int)args.Key, modifiers))
+        if (window.ActiveMixerPage == null || !ShouldHandleKeybind(window.RootGrid, args))
             return;
 
         TryHandleMediaAction(window.ActiveMixerPage, args);
@@ -230,6 +248,12 @@ public static class KeybindApplicator
     {
         if (args.Handled || args.Key != VirtualKey.Escape || KeybindRecordingGate.IsRecording)
             return false;
+
+        if (TryGiveKeysToPlayer(window))
+        {
+            args.Handled = true;
+            return true;
+        }
 
         if (window.ActiveMixerPage is { IsExportFormOpen: true } page)
         {

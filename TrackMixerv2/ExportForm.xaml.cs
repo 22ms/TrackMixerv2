@@ -1,5 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -93,6 +95,24 @@ public sealed partial class ExportForm : UserControl
             && string.Equals(job.OutputPath, path, StringComparison.OrdinalIgnoreCase));
 
     /// <returns>False when the size list was not open.</returns>
+        /// <summary>Null while the focus is outside the form.</summary>
+        internal FocusState? FocusedState
+        {
+            get
+            {
+                if (XamlRoot == null || FocusManager.GetFocusedElement(XamlRoot) is not Control focused)
+                    return null;
+
+                for (DependencyObject? element = focused; element != null; element = VisualTreeHelper.GetParent(element))
+                {
+                    if (element == this)
+                        return focused.FocusState;
+                }
+
+                return null;
+            }
+        }
+
     internal bool CloseSizeList()
     {
         bool open = SizeBox.IsDropDownOpen;

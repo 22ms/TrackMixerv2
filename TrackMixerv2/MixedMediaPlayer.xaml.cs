@@ -1,5 +1,6 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -96,6 +97,7 @@ namespace TrackMixerv2
         private bool _isFullScreen;
         private double _sidePanelWidth;
         private bool _controlBarPinned = true;
+        private bool _controlBarFocused;
         private ControlAvailability _available = ControlAvailability.For(ClipState.Loading, true, true);
 
         public MixedMediaPlayer()
@@ -732,7 +734,19 @@ namespace TrackMixerv2
                 ["rate"] = PlaybackRate,
                 ["video"] = _mainPlayer == null ? null : DescribePlayer(-1, _mainPlayer, "video", 1),
                 ["tracks"] = tracks,
+                ["focus"] = DescribeFocus(),
             }.ToJsonString();
+        }
+
+        private string? DescribeFocus()
+        {
+            if (XamlRoot == null || FocusManager.GetFocusedElement(XamlRoot) is not FrameworkElement focused)
+                return null;
+
+            string name = AutomationProperties.GetName(focused) is { Length: > 0 } label ? label : focused.Name;
+            object? content = (focused as ContentControl)?.Content;
+            string state = focused is Control control ? control.FocusState.ToString() : "";
+            return $"{focused.GetType().Name} {name} {(content is string or PlaylistRow or KeybindRow ? content : "")} {state}";
         }
 
         private static JsonNode DescribePlayer(int index, MediaPlayer player, string kind, double gain)
@@ -764,6 +778,8 @@ namespace TrackMixerv2
             if (control.ControlBar != null)
             {
                 control.ControlBar.SizeChanged += (_, _) => ControlBarSizeChanged?.Invoke(this, EventArgs.Empty);
+                control.ControlBar.GotFocus += (_, _) => SetControlBarFocused(true);
+                control.ControlBar.LostFocus += (_, _) => SetControlBarFocused(false);
                 ControlBarSizeChanged?.Invoke(this, EventArgs.Empty);
             }
             if (control.PlayPauseButton != null)
@@ -878,7 +894,7 @@ namespace TrackMixerv2
             if (customMixedMediaPlayerControl.SidePanelButton != null)
             {
                 customMixedMediaPlayerControl.SidePanelButton.IsEnabled = fits;
-                ToolTipService.SetToolTip(customMixedMediaPlayerControl.SidePanelButton, width > 0 ? "Hide panel" : "Show panel");
+                SetLabel(customMixedMediaPlayerControl.SidePanelButton, width > 0 ? "Hide panel" : "Show panel");
             }
         }
 
@@ -890,7 +906,13 @@ namespace TrackMixerv2
             if (customMixedMediaPlayerControl.PinControlBarSymbol != null)
                 customMixedMediaPlayerControl.PinControlBarSymbol.Glyph = ((char)(pinned ? Symbol.UnPin : Symbol.Pin)).ToString();
             if (customMixedMediaPlayerControl.PinControlBarButton != null)
-                ToolTipService.SetToolTip(customMixedMediaPlayerControl.PinControlBarButton, pinned ? "Hide controls when idle" : "Keep controls visible");
+                SetLabel(customMixedMediaPlayerControl.PinControlBarButton, pinned ? "Hide controls when idle" : "Keep controls visible");
+        }
+
+        private static void SetLabel(Button button, string label)
+        {
+            ToolTipService.SetToolTip(button, label);
+            AutomationProperties.SetName(button, label);
         }
 
         private void UpdatePlacement()
@@ -904,11 +926,35 @@ namespace TrackMixerv2
         private void ApplyControlBarMode()
         {
             // While auto-hidden the bar drops pointer input, which made wheel tests flaky.
-            customMixedMediaPlayerControl.ShowAndHideAutomatically = IsControlBarOverlay && !_exportFormOpen && !UiTestBootstrap.IsEnabled;
+            customMixedMediaPlayerControl.ShowAndHideAutomatically = IsControlBarOverlay && !_exportFormOpen && !_controlBarFocused && !UiTestBootstrap.IsEnabled;
             // Switching auto-hide on does not start its timer; Show does.
             customMixedMediaPlayerControl.Show();
             VisualStateManager.GoToState(customMixedMediaPlayerControl, IsControlBarOverlay ? "Overlay" : "Docked", false);
             UpdatePlacement();
+        }
+
+        internal bool IsFullScreenButtonFocused =>
+            customMixedMediaPlayerControl.FullScreenButton?.FocusState == FocusState.Keyboard;
+
+        internal void FocusFullScreenButtonWhenLoaded()
+        {
+            Loaded += OnLoaded;
+
+            void OnLoaded(object sender, RoutedEventArgs e)
+            {
+                Loaded -= OnLoaded;
+                customMixedMediaPlayerControl.FullScreenButton?.Focus(FocusState.Keyboard);
+            }
+        }
+
+        private void SetControlBarFocused(bool focused)
+        {
+            if (_controlBarFocused == focused)
+                return;
+
+            _controlBarFocused = focused;
+            if (IsControlBarOverlay)
+                ApplyControlBarMode();
         }
 
         public void SetFullScreen(bool isFullScreen)
@@ -926,7 +972,7 @@ namespace TrackMixerv2
                     ? ((char)Symbol.BackToWindow).ToString()
                     : ((char)Symbol.FullScreen).ToString();
             if (customMixedMediaPlayerControl?.FullScreenButton != null)
-                ToolTipService.SetToolTip(customMixedMediaPlayerControl.FullScreenButton, isFullScreen ? "Exit fullscreen" : "Fullscreen");
+                SetLabel(customMixedMediaPlayerControl.FullScreenButton, isFullScreen ? "Exit fullscreen" : "Fullscreen");
         }
 
         private async void MainMediaPlayer_DragStarting(UIElement sender, DragStartingEventArgs args)

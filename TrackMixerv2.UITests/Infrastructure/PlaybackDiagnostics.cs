@@ -7,6 +7,7 @@ public sealed class PlaybackDiagnostics
     public double Position { get; set; }
     public double Duration { get; set; }
     public double Rate { get; set; }
+    public string? Focus { get; set; }
     public TrackDiagnostics? Video { get; set; }
     public List<TrackDiagnostics> Tracks { get; set; } = new();
 

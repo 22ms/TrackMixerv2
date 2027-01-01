@@ -46,6 +46,7 @@ namespace TrackMixerv2
         bool syncingSuppressRootFolderPromptCheckBox;
         private bool _deleteFlyoutWasPlaying;
         private Button? _deleteAnchor;
+        private ListViewItem? _focusBeforeRecording;
         private const double MinimumWidthForSidePanel = 780;
         private int _playlistRefresh;
         private ObservableCollection<PlaylistRow> _playlistRows = [];
@@ -286,17 +287,25 @@ namespace TrackMixerv2
             && !MainWindow.Exports.IsExporting(clip)
             && MainWindow.Instance?.IsOpenInOtherTab(clip, this) != true;
 
-        private void PlaylistRow_PointerEntered(object sender, PointerRoutedEventArgs e)
+        private void PlaylistRow_PointerEntered(object sender, PointerRoutedEventArgs e) => ShowRowButtons(sender);
+
+        private void PlaylistRow_PointerExited(object sender, PointerRoutedEventArgs e) => HideRowButtons(sender);
+
+        private void PlaylistRow_GotFocus(object sender, RoutedEventArgs e) => ShowRowButtons(sender);
+
+        private void PlaylistRow_LostFocus(object sender, RoutedEventArgs e) => HideRowButtons(sender);
+
+        private void ShowRowButtons(object row)
         {
-            StackPanel buttons = GetRowButtons(sender);
+            StackPanel buttons = GetRowButtons(row);
             var delete = (Button)buttons.Children[^1];
             delete.IsEnabled = CanDelete(((PlaylistRow)delete.Tag).Path);
             buttons.Opacity = 1;
         }
 
-        private void PlaylistRow_PointerExited(object sender, PointerRoutedEventArgs e)
+        private void HideRowButtons(object row)
         {
-            StackPanel buttons = GetRowButtons(sender);
+            StackPanel buttons = GetRowButtons(row);
             if (_deleteAnchor == null || !buttons.Children.Contains(_deleteAnchor))
                 buttons.Opacity = 0;
         }
@@ -781,8 +790,6 @@ namespace TrackMixerv2
         {
             var volumeSlider = new Slider
             {
-                IsTabStop = false,
-                UseSystemFocusVisuals = false,
                 Margin = margin,
                 Orientation = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -1138,8 +1145,13 @@ namespace TrackMixerv2
 
             IsExportFormOpen = true;
             _exportForm.Load(path);
+            bool fromKeyboard = ExportButton.FocusState == FocusState.Keyboard;
             MixedMediaPlayer.SetExportForm(_exportForm);
+            if (fromKeyboard)
+                dispatcherQueue.TryEnqueue(() => _exportForm.Focus(FocusState.Keyboard));
         }
+
+        private Button ExportButton => MixedMediaPlayer.customMixedMediaPlayerControl.ExportButton;
 
         internal void HandleExportFormEscape()
         {
@@ -1153,6 +1165,10 @@ namespace TrackMixerv2
                 return;
 
             IsExportFormOpen = false;
+            // Otherwise WinUI moves the focus to the next control once the form is gone.
+            if (_exportForm?.FocusedState is FocusState focus
+                && (focus != FocusState.Keyboard || !ExportButton.Focus(FocusState.Keyboard)))
+                MainWindow.Instance?.GiveKeysToPlayer();
             MixedMediaPlayer.SetExportForm(null);
         }
 
@@ -1335,10 +1351,12 @@ namespace TrackMixerv2
         {
             KeybindAction action = ((KeybindRow)e.ClickedItem).Action;
             bool wasRecording = _recordingKeybindAction == action;
+            var focused = FocusManager.GetFocusedElement(XamlRoot) as ListViewItem;
             ClearKeybindRecordingState();
             if (!wasRecording)
             {
                 _recordingKeybindAction = action;
+                _focusBeforeRecording = focused;
                 KeybindRecordingGate.Set(true);
                 KeybindRecordingCapture.IsHitTestVisible = true;
             }
@@ -1376,6 +1394,10 @@ namespace TrackMixerv2
             KeybindRecordingCapture.IsHitTestVisible = false;
             KeybindRecordingCapture.Text = string.Empty;
             _recordingKeybindAction = null;
+            if (KeybindRecordingCapture.FocusState != FocusState.Unfocused
+                && _focusBeforeRecording?.Focus(FocusState.Keyboard) != true)
+                MainWindow.Instance?.GiveKeysToPlayer();
+            _focusBeforeRecording = null;
             _holdRecordingState.Reset();
             _holdModifierRecordingCts?.Cancel();
             _holdModifierRecordingCts?.Dispose();

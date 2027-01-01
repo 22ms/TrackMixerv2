@@ -31,7 +31,7 @@ public static class KeybindFocusPolicy
         {
             TextBox or PasswordBox or NumberBox or AutoSuggestBox => FocusedControlKind.TextEntry,
             Slider => FocusedControlKind.Slider,
-            Button or ToggleButton or DropDownButton or AppBarButton or AppBarToggleButton => FocusedControlKind.Button,
+            ButtonBase => FocusedControlKind.Button,
             MenuFlyoutItem => FocusedControlKind.Menu,
             ComboBox => FocusedControlKind.ComboBox,
             ListView or ListViewItem or GridView or GridViewItem => FocusedControlKind.Selector,

@@ -7,13 +7,7 @@ namespace TrackMixerv2.UITests.Tests;
 /// <summary>
 /// Verifies that media keybinds (Space = play/pause, Left/Right = seek) work regardless
 /// of where the user last clicked in the UI.
-///
-/// Background:
-///   Transport buttons (Next Track, Rewind, etc.) no longer steal keyboard focus when
-///   clicked — <c>AllowFocusOnInteraction = False</c> is set in the AppBarButtonStyle.
-///   Tab navigation is also intercepted globally so focus never moves via Tab.
-///   As a result the window-level global-dispatch handler is the sole path for media
-///   keybinds and these tests verify it fires reliably after various pointer interactions.
+/// A click never takes keyboard focus; Tab does, and Esc or the next click gives the keys back.
 /// </summary>
 [Collection(UiTestMutatingCollection.Name)]
 [Trait("Category", "UI")]
@@ -37,13 +31,27 @@ public sealed class GlobalKeybindScenarioTests : IDisposable
     }
 
     [Fact]
+    public void Tab_focuses_a_control_until_escape_or_a_click()
+    {
+        _session.EnsurePaused();
+        _session.ClickTabHeader();
+        Keyboard.Type(VirtualKeyShort.TAB);
+        _session.WaitForDiagnostics(d => d.Focus?.StartsWith("TabViewItem") == true, "Tab to focus the tab header");
+
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        _session.WaitForDiagnostics(d => d.Focus?.Contains("Player") == true, "Esc to give the keys to the player");
+
+        Keyboard.Type(VirtualKeyShort.TAB);
+        _session.WaitForDiagnostics(d => d.Focus?.StartsWith("TabViewItem") == true, "Tab to focus the tab header again");
+        _session.ClickTabHeader();
+        _session.WaitForDiagnostics(d => d.Focus?.Contains("Player") == true, "a click to give the keys to the player");
+    }
+
+    [Fact]
     public void Space_plays_video_after_clicking_tab_header()
     {
         _session.EnsurePaused();
 
-        // Clicking the tab header does not move keyboard focus (AllowFocusOnInteraction
-        // is False on transport buttons; Tab is intercepted globally).  Space must still
-        // reach the global-dispatch handler and start playback.
         _session.ClickTabHeader();
 
         Keyboard.Type(VirtualKeyShort.SPACE);

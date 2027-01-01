@@ -285,6 +285,7 @@
                                 <ListView x:Name="PlaylistItems"
                                           AutomationProperties.AutomationId="PlaylistItems"
                                           AutomationProperties.Name="Playlist"
+                                          SingleSelectionFollowsFocus="False"
                                           MaxHeight="260"
                                           IsItemClickEnabled="True"
                                           ItemClick="PlaylistItems_ItemClick">
@@ -308,6 +309,8 @@
                                                   ColumnSpacing="12"
                                                   Background="Transparent"
                                                   ToolTipService.ToolTip="{x:Bind Path}"
+                                                  GotFocus="PlaylistRow_GotFocus"
+                                                  LostFocus="PlaylistRow_LostFocus"
                                                   PointerEntered="PlaylistRow_PointerEntered"
                                                   PointerExited="PlaylistRow_PointerExited">
                                                 <Grid.ColumnDefinitions>
@@ -400,6 +403,7 @@
                             <Grid>
                                 <ListView x:Name="KeybindList"
                                           AutomationProperties.Name="Shortcuts"
+                                          SingleSelectionFollowsFocus="False"
                                           IsItemClickEnabled="True"
                                           ItemClick="KeybindList_ItemClick">
                                     <ListView.ItemTemplate>

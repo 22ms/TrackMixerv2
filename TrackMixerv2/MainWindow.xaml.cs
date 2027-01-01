@@ -212,6 +212,8 @@ namespace TrackMixerv2
             if (player == null || IsPlayerFullScreen)
                 return;
 
+            bool fromKeyboard = player.IsFullScreenButtonFocused;
+            GiveKeysToPlayer();
             _fullScreenPlayer = player;
             _fullScreenPlayerHost = player.Parent as FrameworkElement;
             if (_fullScreenPlayerHost is Border hostBorder)
@@ -220,12 +222,15 @@ namespace TrackMixerv2
             PlayerFullScreenHost.Children.Add(player);
             PlayerFullScreenOverlay.Visibility = Visibility.Visible;
             TabView.Visibility = Visibility.Collapsed;
+            SettingsButton.Visibility = Visibility.Collapsed;
             _fullScreenMixerPage = FindMixerPageForPlayer(player);
             player.SetFullScreen(true);
             _fullScreenMixerPage?.SetFullScreen(true);
             AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
             IsPlayerFullScreen = true;
             UpdateEmptyStateVisibility();
+            if (fromKeyboard)
+                player.FocusFullScreenButtonWhenLoaded();
         }
 
         public void ExitPlayerFullScreen()
@@ -233,12 +238,16 @@ namespace TrackMixerv2
             if (!IsPlayerFullScreen || _fullScreenPlayer == null)
                 return;
 
+            MixedMediaPlayer player = _fullScreenPlayer;
+            bool fromKeyboard = player.IsFullScreenButtonFocused;
+            GiveKeysToPlayer();
             PlayerFullScreenHost.Children.Remove(_fullScreenPlayer);
             if (_fullScreenPlayerHost is Border hostBorder)
                 hostBorder.Child = _fullScreenPlayer;
 
             PlayerFullScreenOverlay.Visibility = Visibility.Collapsed;
             TabView.Visibility = Visibility.Visible;
+            SettingsButton.Visibility = Visibility.Visible;
             _fullScreenMixerPage?.SetFullScreen(false);
             _fullScreenPlayer.SetFullScreen(false);
             AppWindow.SetPresenter(AppWindowPresenterKind.Default);
@@ -247,6 +256,8 @@ namespace TrackMixerv2
             _fullScreenPlayerHost = null;
             _fullScreenMixerPage = null;
             UpdateEmptyStateVisibility();
+            if (fromKeyboard)
+                player.FocusFullScreenButtonWhenLoaded();
         }
 
         private MixerPage? FindMixerPageForPlayer(MixedMediaPlayer player)
@@ -367,7 +378,8 @@ namespace TrackMixerv2
 
         private async void TabView_Loaded(object sender, RoutedEventArgs e)
         {
-            DisableTabStops(TabView);
+            // WinUI starts on the first control of the window.
+            GiveKeysToPlayer();
             if (!await EnsureLicenseAcceptedAsync())
             {
                 AppWindow.Hide();
@@ -545,7 +557,7 @@ namespace TrackMixerv2
 
             bool show = TabView.TabItems.Count == 0 && !IsPlayerFullScreen;
             EmptyStateShell.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-            TabView.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+            TabView.Visibility = show || IsPlayerFullScreen ? Visibility.Collapsed : Visibility.Visible;
 
             if (!show)
                 SetEmptyStateDropHighlight(false);
@@ -664,8 +676,6 @@ namespace TrackMixerv2
                 }
                 catch { }
             }
-
-            DisableTabStops(TabView);
         }
 
         private async void TabView_AddTabButtonClick(TabView sender, object args) =>
@@ -906,21 +916,10 @@ namespace TrackMixerv2
             Clipboard.SetContent(dataPackage);
         }
 
-        public static void DisableTabStops(DependencyObject root)
+        internal void GiveKeysToPlayer()
         {
-            if (root == null) return;
-
-            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            {
-                var child = VisualTreeHelper.GetChild(root, i);
-
-                if (child is Control control)
-                {
-                    control.IsTabStop = false;
-                }
-
-                DisableTabStops(child);
-            }
+            FocusSink.IsTabStop = true;
+            FocusSink.Focus(FocusState.Programmatic);
         }
 
         private static string? packagedAssetRoot;

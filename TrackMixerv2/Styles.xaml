@@ -469,7 +469,6 @@
                                                     Height="{ThemeResource MediaTransportControlsSliderHeight}"
                                                     VerticalAlignment="Center"
                                                     IsThumbToolTipEnabled="False"
-                                                    IsTabStop="False"
                                                     local:SliderWheelBehavior.StepSetting="Progress" />
                                             <local:TrimRange x:Name="TrimRange"
                                                              VerticalAlignment="Center"
@@ -520,6 +519,35 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
+                                    <StackPanel x:Name="LeftTools"
+                                                Orientation="Horizontal"
+                                                Spacing="12"
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Center">
+                                        <Button x:Name="ExportButton"
+                                                AutomationProperties.AutomationId="ExportButton"
+                                                AutomationProperties.Name="Export"
+                                                Style="{ThemeResource AccentButtonStyle}"
+                                                ToolTipService.ToolTip="Export clip">
+                                            <Grid>
+                                                <StackPanel Orientation="Horizontal"
+                                                            Spacing="6">
+                                                    <FontIcon Glyph="&#xE898;"
+                                                              FontSize="14" />
+                                                    <TextBlock Text="Export" />
+                                                </StackPanel>
+                                                <ProgressBar x:Name="ExportProgressBar"
+                                                             AutomationProperties.AutomationId="ExportProgressBar"
+                                                             AutomationProperties.Name="Export progress"
+                                                             VerticalAlignment="Bottom"
+                                                             Margin="0,0,0,-6"
+                                                             Visibility="Collapsed" />
+                                            </Grid>
+                                        </Button>
+                                        <!-- The rating, while the side panel is hidden. -->
+                                        <Border x:Name="RatingHost"
+                                                Visibility="Collapsed" />
+                                    </StackPanel>
                                     <Grid x:Name="TransportCommandsRoot"
                                           Margin="0,3"
                                           VerticalAlignment="Center">
@@ -589,6 +617,7 @@
                                                         VerticalAlignment="Center">
                                                 <AppBarButton x:Name="TrackVolumeButton"
                                                               AutomationProperties.AutomationId="TrackVolumeButton"
+                                                              AutomationProperties.Name="Track volumes"
                                                               Style="{StaticResource AppBarButtonStyle}"
                                                               ToolTipService.ToolTip="Track volumes">
                                                     <AppBarButton.Resources>
@@ -629,7 +658,6 @@
                                                                         Margin="8,0"
                                                                         HorizontalAlignment="Stretch"
                                                                         IsThumbToolTipEnabled="False"
-                                                                        IsTabStop="False"
                                                                         LargeChange="1"
                                                                         Maximum="1"
                                                                         Minimum="0"
@@ -675,6 +703,7 @@
                                                               Style="{StaticResource AppBarButtonStyle}"
                                                               MediaTransportControlsHelper.DropoutOrder="9"
                                                               AutomationProperties.AutomationId="FullScreenButton"
+                                                              AutomationProperties.Name="Fullscreen"
                                                               ToolTipService.ToolTip="Fullscreen">
                                                     <AppBarButton.Resources>
                                                         <Thickness x:Key="AppBarButtonInnerBorderMargin">5</Thickness>
@@ -688,35 +717,6 @@
                                             </StackPanel>
                                         </Grid>
                                     </Grid>
-                                    <StackPanel x:Name="LeftTools"
-                                                Orientation="Horizontal"
-                                                Spacing="12"
-                                                HorizontalAlignment="Left"
-                                                VerticalAlignment="Center">
-                                        <Button x:Name="ExportButton"
-                                                AutomationProperties.AutomationId="ExportButton"
-                                                AutomationProperties.Name="Export"
-                                                Style="{ThemeResource AccentButtonStyle}"
-                                                ToolTipService.ToolTip="Export clip">
-                                            <Grid>
-                                                <StackPanel Orientation="Horizontal"
-                                                            Spacing="6">
-                                                    <FontIcon Glyph="&#xE898;"
-                                                              FontSize="14" />
-                                                    <TextBlock Text="Export" />
-                                                </StackPanel>
-                                                <ProgressBar x:Name="ExportProgressBar"
-                                                             AutomationProperties.AutomationId="ExportProgressBar"
-                                                             AutomationProperties.Name="Export progress"
-                                                             VerticalAlignment="Bottom"
-                                                             Margin="0,0,0,-6"
-                                                             Visibility="Collapsed" />
-                                            </Grid>
-                                        </Button>
-                                        <!-- The rating, while the side panel is hidden. -->
-                                        <Border x:Name="RatingHost"
-                                                Visibility="Collapsed" />
-                                    </StackPanel>
                                     <CommandBar x:Name="MediaControlsCommandBar"
                                                 Visibility="Collapsed"
                                                 IsHitTestVisible="False"

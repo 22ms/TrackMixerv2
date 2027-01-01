@@ -27,6 +27,8 @@ public static class KeybindFocusRules
         if (kind == FocusedControlKind.Dialog)
             return true;
 
+        // Bare and Shift+ keys in a text box are typing and selecting (Shift+Left/Right);
+        // Ctrl/Alt chords are user-defined shortcuts and pass through even from text boxes.
         if (kind == FocusedControlKind.TextEntry && IsTextEditingModifier(modifiers))
             return true;
 
@@ -36,6 +38,7 @@ public static class KeybindFocusRules
         return kind switch
         {
             FocusedControlKind.TextEntry => true,
+            FocusedControlKind.Button => virtualKey is 0x20 or 0x0D,
             FocusedControlKind.Slider => IsSliderNavigationKey(virtualKey),
             FocusedControlKind.Menu => IsMenuNavigationKey(virtualKey),
             FocusedControlKind.ComboBox => IsComboBoxNavigationKey(virtualKey),
@@ -90,23 +93,6 @@ public static class KeybindFocusRules
 
         error = null;
         return false;
-    }
-
-    /// <summary>
-    /// Whether a global (window-level) media keybind should defer to the focused control.
-    ///
-    /// More permissive than <see cref="ShouldDeferToFocusedControl"/>: only text entry
-    /// controls and modal dialogs block media keys; sliders still own their arrow keys.
-    /// </summary>
-    public static bool ShouldDeferGlobalMediaKeybind(FocusedControlKind kind, int virtualKey, int modifiers)
-    {
-        // Modal dialogs always win, even with modifiers.
-        if (kind == FocusedControlKind.Dialog)
-            return true;
-
-        // Bare and Shift+ keys in a text box are typing and selecting (Shift+Left/Right);
-        // Ctrl/Alt chords are user-defined shortcuts and pass through even from text boxes.
-        return kind == FocusedControlKind.TextEntry && IsTextEditingModifier(modifiers);
     }
 
     private static bool IsTextEditingModifier(int modifiers) =>
