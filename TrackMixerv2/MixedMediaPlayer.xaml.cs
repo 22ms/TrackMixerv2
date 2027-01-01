@@ -10,7 +10,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.DataTransfer;
@@ -712,7 +712,7 @@ namespace TrackMixerv2
 
         private void UpdateDiagnostics(TimeSpan position)
         {
-            var tracks = new List<object>();
+            var tracks = new JsonArray();
             for (int i = 0; i < _trackPlayers.Length; i++)
             {
                 if (_trackPlayers[i] is TrackPlayer track)
@@ -720,37 +720,37 @@ namespace TrackMixerv2
                 else if (i == 0 && _mainPlayer != null)
                     tracks.Add(DescribePlayer(0, _mainPlayer, "video", 1));
                 else
-                    tracks.Add(new { index = i, kind = "missing" });
+                    tracks.Add((JsonNode)new JsonObject { ["index"] = i, ["kind"] = "missing" });
             }
 
-            PlaybackDiagnostics.Text = JsonSerializer.Serialize(new
+            PlaybackDiagnostics.Text = new JsonObject
             {
-                path = currentVideo,
-                state = _timeline?.State.ToString() ?? "None",
-                position = position.TotalSeconds,
-                duration = _duration.TotalSeconds,
-                rate = PlaybackRate,
-                video = _mainPlayer == null ? null : DescribePlayer(-1, _mainPlayer, "video", 1),
-                tracks,
-            });
+                ["path"] = currentVideo,
+                ["state"] = _timeline?.State.ToString() ?? "None",
+                ["position"] = position.TotalSeconds,
+                ["duration"] = _duration.TotalSeconds,
+                ["rate"] = PlaybackRate,
+                ["video"] = _mainPlayer == null ? null : DescribePlayer(-1, _mainPlayer, "video", 1),
+                ["tracks"] = tracks,
+            }.ToJsonString();
         }
 
-        private static object DescribePlayer(int index, MediaPlayer player, string kind, double gain)
+        private static JsonNode DescribePlayer(int index, MediaPlayer player, string kind, double gain)
         {
             try
             {
-                return new
+                return new JsonObject
                 {
-                    index,
-                    kind,
-                    position = player.PlaybackSession.Position.TotalSeconds,
-                    state = player.PlaybackSession.PlaybackState.ToString(),
-                    volume = player.Volume * gain,
+                    ["index"] = index,
+                    ["kind"] = kind,
+                    ["position"] = player.PlaybackSession.Position.TotalSeconds,
+                    ["state"] = player.PlaybackSession.PlaybackState.ToString(),
+                    ["volume"] = player.Volume * gain,
                 };
             }
             catch (COMException)
             {
-                return new { index, kind, state = "Error" };
+                return new JsonObject { ["index"] = index, ["kind"] = kind, ["state"] = "Error" };
             }
         }
 

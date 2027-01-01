@@ -1,5 +1,4 @@
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using System.Text.Json;
 
 namespace TrackMixerv2;
 
@@ -173,7 +172,7 @@ public static class KeybindStore
       if (string.IsNullOrWhiteSpace(json))
         return loaded;
 
-      var parsed = JsonConvert.DeserializeObject<Dictionary<string, KeybindChord>>(json);
+      var parsed = JsonSerializer.Deserialize(json, AppJsonContext.Shared.DictionaryStringKeybindChord);
       if (parsed == null)
         return loaded;
 
@@ -217,7 +216,7 @@ public static class KeybindStore
     var serializable = cache!.ToDictionary(
         pair => pair.Key.ToString(),
         pair => pair.Value);
-    LocalSettingsStore.SetString(Keys.KeybindsJson, JsonConvert.SerializeObject(serializable));
+    LocalSettingsStore.SetString(Keys.KeybindsJson, JsonSerializer.Serialize(serializable, AppJsonContext.Shared.DictionaryStringKeybindChord));
   }
 
   private static Dictionary<KeybindAction, KeybindChord> CloneDefaults() =>

@@ -1,5 +1,5 @@
 using FlaUI.Core.AutomationElements;
-using Newtonsoft.Json;
+using System.Text.Json;
 using TrackMixerv2;
 using TrackMixerv2.UITests.Infrastructure;
 
@@ -106,11 +106,11 @@ public sealed class PersistenceUiTests : IDisposable
         Directory.CreateDirectory(testHome);
         var settings = new Dictionary<string, object>
         {
-            [LocalSettingsStore.Keys.RecentVideosJson] = JsonConvert.SerializeObject(clipPaths),
+            [LocalSettingsStore.Keys.RecentVideosJson] = JsonSerializer.Serialize(clipPaths),
         };
         File.WriteAllText(
             Path.Combine(testHome, "local_settings.json"),
-            JsonConvert.SerializeObject(settings));
+            JsonSerializer.Serialize(settings));
     }
 
     private bool MetadataFileContainsRating(double targetRating)
@@ -119,7 +119,7 @@ public sealed class PersistenceUiTests : IDisposable
         if (!File.Exists(metadataPath))
             return false;
 
-        var metadata = JsonConvert.DeserializeObject<Dictionary<string, TrackMetadata>>(File.ReadAllText(metadataPath));
+        var metadata = JsonSerializer.Deserialize(File.ReadAllText(metadataPath), AppJsonContext.Shared.DictionaryStringTrackMetadata);
         if (metadata == null || metadata.Count == 0)
             return false;
 

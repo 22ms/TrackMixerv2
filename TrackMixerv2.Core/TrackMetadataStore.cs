@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Newtonsoft.Json;
+using System.Text.Json;
 
 namespace TrackMixerv2;
 
@@ -174,7 +174,7 @@ public static class TrackMetadataStore
         long snapshot;
         lock (AppState.TrackMetadataLock)
         {
-            json = JsonConvert.SerializeObject(metadata);
+            json = JsonSerializer.Serialize(metadata, AppJsonContext.Shared.DictionaryStringTrackMetadata);
             snapshot = ++_latestSnapshot;
         }
 
@@ -209,7 +209,7 @@ public static class TrackMetadataStore
             if (string.IsNullOrWhiteSpace(json))
                 return result;
 
-            var loaded = JsonConvert.DeserializeObject<Dictionary<string, TrackMetadata>>(json);
+            var loaded = JsonSerializer.Deserialize(json, AppJsonContext.Shared.DictionaryStringTrackMetadata);
             if (loaded == null)
                 return result;
 

@@ -1,6 +1,5 @@
 using System.Diagnostics;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using System.Text.Json;
 
 namespace TrackMixerv2;
 
@@ -138,7 +137,7 @@ public static class LocalSettingsStore
             if (string.IsNullOrWhiteSpace(json))
                 return PlaybackRates.Defaults.ToArray();
 
-            var parsed = JsonConvert.DeserializeObject<List<double>>(json);
+            var parsed = JsonSerializer.Deserialize(json, AppJsonContext.Shared.ListDouble);
             return PlaybackRates.SanitizeTransportRates(parsed);
         }
         catch
@@ -150,7 +149,7 @@ public static class LocalSettingsStore
     public static void SetTransportRates(IEnumerable<double> rates)
     {
         IReadOnlyList<double> sanitized = PlaybackRates.SanitizeTransportRates(rates);
-        Set(Keys.TransportRatesJson, JsonConvert.SerializeObject(sanitized));
+        Set(Keys.TransportRatesJson, JsonSerializer.Serialize(sanitized.ToList(), AppJsonContext.Shared.ListDouble));
     }
 
     public static void ResetTransportRates()
@@ -173,7 +172,7 @@ public static class LocalSettingsStore
             if (string.IsNullOrWhiteSpace(json))
                 return Array.Empty<string>();
 
-            var parsed = JsonConvert.DeserializeObject<List<string>>(json);
+            var parsed = JsonSerializer.Deserialize(json, AppJsonContext.Shared.ListString);
             return parsed ?? (IReadOnlyList<string>)Array.Empty<string>();
         }
         catch
@@ -183,7 +182,7 @@ public static class LocalSettingsStore
     }
 
     public static void SetRootFolders(IEnumerable<string> folders) =>
-        Set(Keys.RootFoldersJson, JsonConvert.SerializeObject(folders.ToList()));
+        Set(Keys.RootFoldersJson, JsonSerializer.Serialize(folders.ToList(), AppJsonContext.Shared.ListString));
 
     public static double GetDouble(string key, double defaultValue = 0)
     {
@@ -244,14 +243,24 @@ public static class LocalSettingsStore
             if (string.IsNullOrWhiteSpace(text))
                 return loaded;
 
-            foreach (var property in JObject.Parse(text).Properties())
+            using JsonDocument document = JsonDocument.Parse(text, new JsonDocumentOptions
             {
-                loaded[property.Name] = property.Value.Type switch
+                AllowTrailingCommas = true,
+                CommentHandling = JsonCommentHandling.Skip,
+            });
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new JsonException("The settings are not a JSON object.");
+
+            foreach (JsonProperty property in document.RootElement.EnumerateObject())
+            {
+                JsonElement value = property.Value;
+                loaded[property.Name] = value.ValueKind switch
                 {
-                    JTokenType.Boolean => property.Value.Value<bool>(),
-                    JTokenType.Integer => property.Value.Value<long>(),
-                    JTokenType.Float => property.Value.Value<double>(),
-                    _ => property.Value.ToString(),
+                    JsonValueKind.True => true,
+                    JsonValueKind.False => false,
+                    JsonValueKind.Number when value.TryGetInt64(out long integer) => integer,
+                    JsonValueKind.Number => value.GetDouble(),
+                    _ => value.ToString(),
                 };
             }
 
@@ -272,5 +281,5 @@ public static class LocalSettingsStore
     }
 
     private static void PersistLocked() =>
-        AtomicFile.WriteAllText(JsonPath, JsonConvert.SerializeObject(cache));
+        AtomicFile.WriteAllText(JsonPath, JsonSerializer.Serialize(cache!, AppJsonContext.Shared.DictionaryStringObject));
 }

@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Newtonsoft.Json;
+using System.Text.Json;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -404,7 +404,7 @@ namespace TrackMixerv2
                 List<string> storedRecentVideos;
                 try
                 {
-                    storedRecentVideos = JsonConvert.DeserializeObject<List<string>>(recentVideosJson) ?? new List<string>();
+                    storedRecentVideos = JsonSerializer.Deserialize(recentVideosJson, AppJsonContext.Shared.ListString) ?? new List<string>();
                 }
                 catch (JsonException)
                 {
@@ -415,7 +415,7 @@ namespace TrackMixerv2
                 {
                     LocalSettingsStore.SetString(
                         LocalSettingsStore.Keys.RecentVideosJson,
-                        JsonConvert.SerializeObject(recentVideos));
+                        JsonSerializer.Serialize(recentVideos, AppJsonContext.Shared.ListString));
                 }
 
                 hasRecentVideos = recentVideos.Count > 0;
@@ -469,7 +469,7 @@ namespace TrackMixerv2
             }
 
             recentVideos = Helper.FilterExistingPaths(recentVideos);
-            string recentVideosJson = JsonConvert.SerializeObject(recentVideos);
+            string recentVideosJson = JsonSerializer.Serialize(recentVideos, AppJsonContext.Shared.ListString);
             LocalSettingsStore.SetString(LocalSettingsStore.Keys.RecentVideosJson, recentVideosJson);
         }
 

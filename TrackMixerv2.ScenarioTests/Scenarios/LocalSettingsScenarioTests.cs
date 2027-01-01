@@ -1,4 +1,4 @@
-using Newtonsoft.Json;
+using System.Text.Json;
 using TrackMixerv2;
 
 namespace TrackMixerv2.ScenarioTests.Scenarios;
@@ -173,11 +173,11 @@ public sealed class LocalSettingsScenarioTests : IDisposable
 
         LocalSettingsStore.SetString(
             LocalSettingsStore.Keys.RecentVideosJson,
-            JsonConvert.SerializeObject(recentVideos));
+            JsonSerializer.Serialize(recentVideos));
         LocalSettingsStore.ResetCache();
 
         string? json = LocalSettingsStore.GetString(LocalSettingsStore.Keys.RecentVideosJson);
-        var reloaded = JsonConvert.DeserializeObject<List<string>>(json!)!;
+        var reloaded = JsonSerializer.Deserialize(json!, AppJsonContext.Shared.ListString)!;
 
         Assert.Equal(recentVideos, reloaded);
     }
