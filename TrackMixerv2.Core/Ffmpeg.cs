@@ -8,7 +8,7 @@ public readonly record struct ClipInfo(double DurationSeconds, int AudioStreamCo
 
 public static partial class Ffmpeg
 {
-    private const string Executable = "ffmpeg";
+    private static readonly string Executable = Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe");
 
     public static async Task<ClipInfo> ReadClipInfoAsync(string path)
     {

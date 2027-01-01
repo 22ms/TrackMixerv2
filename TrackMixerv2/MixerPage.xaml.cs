@@ -1121,10 +1121,9 @@ namespace TrackMixerv2
                 MixedMediaPlayer.FastForward(seconds * 1000);
         }
 
-        private async void MixedMediaPlayer_ExportRequested(object? sender, EventArgs e)
+        private void MixedMediaPlayer_ExportRequested(object? sender, EventArgs e)
         {
-            if (MainWindow.Instance != null)
-                await MainWindow.Instance.ToggleExportFormAsync();
+            MainWindow.Instance?.ToggleExportForm();
         }
 
         internal bool IsExportFormOpen { get; private set; }

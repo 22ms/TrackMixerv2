@@ -803,71 +803,14 @@ namespace TrackMixerv2
                 File.Delete(tempFilesRecordPath);
             }
         }
-        private async Task<bool> IsFFmpegAvailable()
-        {
-            try
-            {
-                var processStartInfo = new ProcessStartInfo
-                {
-                    FileName = "ffmpeg",
-                    Arguments = "-version",
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                };
-
-                using var process = new Process { StartInfo = processStartInfo };
-                process.Start();
-
-                await process.WaitForExitAsync();
-                return process.ExitCode == 0;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
-        internal async Task ToggleExportFormAsync()
+        internal void ToggleExportForm()
         {
             if (ActiveMixerPage is not MixerPage page)
                 return;
 
             if (page.IsExportFormOpen)
-            {
                 page.CloseExportForm();
-                return;
-            }
-
-            if (!await IsFFmpegAvailable())
-            {
-                ContentDialog ffmpegMissingDialog = new ContentDialog()
-                {
-                    XamlRoot = this.TabView.XamlRoot,
-                    Title = "FFmpeg installation not found in PATH",
-                    Content = new StackPanel()
-                    {
-                        Children =
-                        {
-                            new TextBlock {
-                                Text = "Exporting needs ffmpeg. Install it with:",
-                                TextWrapping = TextWrapping.Wrap,
-                                Margin = new Microsoft.UI.Xaml.Thickness(0, 0, 0, 10)
-                            },
-                            new TextBox {
-                                Text = "winget install -e --id Gyan.FFmpeg",
-                                IsReadOnly = true,
-                                FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas")
-                            }
-                        }
-                    },
-                    CloseButtonText = "Dismiss"
-                };
-
-                await ContentDialogPresenter.ShowAsync(ffmpegMissingDialog);
-                return;
-            }
-
-            if (page == ActiveMixerPage)
+            else
                 page.OpenExportForm();
         }
 
