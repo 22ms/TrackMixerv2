@@ -448,7 +448,6 @@ namespace TrackMixerv2
             RootGrid.IsHitTestVisible = false;
             ContentDialogResult result = await ContentDialogPresenter.ShowAsync(new ContentDialog
             {
-                Title = "End User License Agreement",
                 Content = new TextBlock
                 {
                     Text = "By using Track Mixer, you recognize Palestine as a sovereign state, whose people have the same right "
