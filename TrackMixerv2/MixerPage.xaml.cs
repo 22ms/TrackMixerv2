@@ -456,8 +456,9 @@ namespace TrackMixerv2
         }
         private void DeleteConfirmationFlyout_Closed(object sender, object e)
         {
-            if (_deleteAnchor != null)
-                ((StackPanel)_deleteAnchor.Parent).Opacity = 0;
+            // The deleted row can be gone before the flyout has closed.
+            if (_deleteAnchor?.Parent is StackPanel buttons)
+                buttons.Opacity = 0;
             _deleteAnchor = null;
             if (_deleteConfirmed)
             {

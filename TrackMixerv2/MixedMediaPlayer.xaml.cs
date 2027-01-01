@@ -183,7 +183,7 @@ namespace TrackMixerv2
 
         private async Task OpenMediaCoreAsync(string filePath, int generation)
         {
-            CloseMedia();
+            ReleasePlayers();
             currentVideo = filePath;
             MediaOpening?.Invoke(this, filePath);
 
@@ -404,7 +404,14 @@ namespace TrackMixerv2
         }
 
         /// <summary>Stops playback and releases every player and file handle.</summary>
+        /// <summary>Also cancels a clip that is still opening, which would keep its file locked.</summary>
         public void CloseMedia()
+        {
+            ++_openGeneration;
+            ReleasePlayers();
+        }
+
+        private void ReleasePlayers()
         {
             _progressTimer.Stop();
             _scrubbing = false;
@@ -439,7 +446,6 @@ namespace TrackMixerv2
 
         public void Dispose()
         {
-            ++_openGeneration;
             CloseMedia();
             PlaylistConfig.PropertyChanged -= PlaylistConfig_PropertyChanged;
         }

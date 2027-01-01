@@ -158,8 +158,11 @@ public sealed class TrackMixerAppSession : IDisposable
 
     public void ConfirmDeleteCurrentVideo()
     {
-        var deleteButton = FindByAutomationId("DeleteVideoButton")?.AsButton()
-            ?? throw new InvalidOperationException("Delete video button was not found.");
+        string clip = Require("VideoTitle").Name;
+        var deleteButton = UiWait.Until(
+            () => MainWindow.FindFirstDescendant(Automation.ConditionFactory.ByName($"Delete {clip}"))?.AsButton(),
+            TimeSpan.FromSeconds(10),
+            $"delete button of {clip}");
         deleteButton.Invoke();
 
         var confirmButton = UiWait.Until(
