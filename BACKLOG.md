@@ -62,12 +62,13 @@ public code.
 
 ## Fewer permissions
 
-**Status:** `Package.appxmanifest` asks for `runFullTrust` and `videosLibrary`.
+**Status:** `Package.appxmanifest` asks only for `runFullTrust`, which gives the app the same
+access as any desktop program. Without it the app has to run in a sandbox (AppContainer).
 
-- `videosLibrary` is probably unnecessary, because a full trust app can read the user's
-  files anyway. Remove it and check opening, playlists, thumbnails, export and delete in the
-  installed package.
-- `runFullTrust` gives the app the same access as any desktop program. Without it the app
-  has to run in a sandbox (AppContainer). Starting ffmpeg from PATH, reading root folders on
-  any drive and the recycle bin would each need another solution. Find out what is possible
-  before deciding.
+These parts would each need another solution:
+
+- Reading clips and root folders by path on any drive. A sandboxed app only reaches what is
+  granted to it, for example folders picked in a dialog.
+- `ffmpeg.exe`, which would run in the same sandbox and could not open clips by path either.
+- Moving clips to the recycle bin through the shell.
+- Showing a clip in its folder by starting `explorer.exe`.

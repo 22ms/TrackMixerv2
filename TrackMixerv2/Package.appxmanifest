@@ -69,6 +69,5 @@
 
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
-    <uap:Capability Name="videosLibrary"/>
   </Capabilities>
 </Package>
