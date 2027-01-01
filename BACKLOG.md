@@ -60,20 +60,6 @@ public code.
   upload that exact package to the Store.
 - Check x86, ARM64, another machine, and whether the Store changes any inner files.
 
-## Smaller package
-
-**Status:** 2.8.0.0 is an 89 MB download on x64 (226 MB installed), 86 MB on ARM64 and
-65 MB on x86. The app's own assets are 0.3 MB; the rest is mostly .NET and the Windows App
-SDK, bundled since 2.6.1.0 so users don't have to install a runtime.
-
-- `DirectML.dll` and `onnxruntime.dll` are 17 MB of the x64 download. They belong to the
-  Windows App SDK's AI features, which the app doesn't use. Try referencing only the SDK
-  packages the app needs instead of the full `Microsoft.WindowsAppSDK`.
-- Try trimming .NET. Newtonsoft.Json, Xabe.FFmpeg and XAML bindings rely on reflection, so
-  every feature needs a check afterwards.
-- Framework-dependent packages would save the most. Check first whether the Store installs
-  both the Windows App SDK and .NET by itself.
-
 ## Fewer permissions
 
 **Status:** `Package.appxmanifest` asks for `runFullTrust` and `videosLibrary`.
