@@ -173,8 +173,8 @@ public sealed class ExportWorkflowScenarioTests
     [Fact]
     public void Export_encodes_for_a_size_or_for_quality()
     {
-        Assert.Equal("-c:v libx264 -b:v 6862.51k -c:a aac -b:a 128k", ExportPipeline.BuildEncoderArguments(25, 30, hasAudio: true));
-        Assert.Equal("-c:v libx264 -crf 18", ExportPipeline.BuildEncoderArguments(0, 30, hasAudio: false));
+        Assert.Equal("-c:v libx264 -b:v 6862.51k -c:a aac -b:a 128k", string.Join(" ", ExportPipeline.BuildEncoderArguments(25, 30, hasAudio: true)));
+        Assert.Equal("-c:v libx264 -crf 18", string.Join(" ", ExportPipeline.BuildEncoderArguments(0, 30, hasAudio: false)));
     }
 
     [Fact]

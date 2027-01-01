@@ -116,14 +116,28 @@ public static partial class ExportPipeline
     }
 
     /// <param name="targetSizeMB">0 encodes in best quality, whatever size that takes.</param>
-    public static string BuildEncoderArguments(double targetSizeMB, double durationSeconds, bool hasAudio)
+    public static string[] BuildEncoderArguments(double targetSizeMB, double durationSeconds, bool hasAudio)
     {
         bool bestQuality = targetSizeMB <= 0;
-        string video = bestQuality
-            ? "-crf 18"
-            : string.Create(CultureInfo.InvariantCulture, $"-b:v {ComputeVideoBitrateKbps(targetSizeMB, durationSeconds):0.##}k");
-        string audio = hasAudio ? $" -c:a aac -b:a {(bestQuality ? 256 : 128)}k" : "";
-        return $"-c:v libx264 {video}{audio}";
+        string[] video = bestQuality
+            ? ["-crf", "18"]
+            : ["-b:v", string.Create(CultureInfo.InvariantCulture, $"{ComputeVideoBitrateKbps(targetSizeMB, durationSeconds):0.##}k")];
+        string[] audio = hasAudio ? ["-c:a", "aac", "-b:a", bestQuality ? "256k" : "128k"] : [];
+        return ["-c:v", "libx264", .. video, .. audio];
+    }
+
+    public static string[] BuildArguments(
+        string inputPath,
+        string outputPath,
+        string? filterComplex,
+        string[] encoderArguments,
+        TimeSpan? start,
+        TimeSpan? end)
+    {
+        string[] audio = filterComplex != null ? ["-filter_complex", filterComplex, "-map", MixedAudioLabel] : [];
+        string[] from = start is TimeSpan s ? ["-ss", s.ToString("c")] : [];
+        string[] to = end is TimeSpan e ? ["-to", e.ToString("c")] : [];
+        return ["-hide_banner", "-nostdin", "-y", "-i", inputPath, .. audio, "-map", "0:v", .. encoderArguments, .. from, .. to, outputPath];
     }
 
     /// <summary>A failed ffmpeg run reports its whole output; the reason is the last line.</summary>

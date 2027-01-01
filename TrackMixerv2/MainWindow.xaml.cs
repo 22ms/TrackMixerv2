@@ -18,7 +18,6 @@ using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using Windows.UI;
-using Xabe.FFmpeg;
 
 namespace TrackMixerv2
 {
@@ -816,12 +815,6 @@ namespace TrackMixerv2
                     CreateNoWindow = true
                 };
 
-                if (!string.IsNullOrEmpty(FFmpeg.ExecutablesPath))
-                {
-                    var exeName = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
-                    processStartInfo.FileName = Path.Combine(FFmpeg.ExecutablesPath, exeName);
-                }
-
                 using var process = new Process { StartInfo = processStartInfo };
                 process.Start();
 
@@ -883,9 +876,9 @@ namespace TrackMixerv2
         internal async Task QueueExportAsync(string inputPath, double[] levels, TimeSpan? start, TimeSpan? end, double targetSizeMB, string? outputPath)
         {
             double[] normalizedLevels = levels.Select(l => l / 100.0).ToArray();
-            var mediaInfo = await FFmpeg.GetMediaInfo(inputPath);
+            ClipInfo clip = await Ffmpeg.ReadClipInfoAsync(inputPath);
             double durationSeconds = ExportPipeline.ComputeExportDurationSeconds(
-                mediaInfo.Duration.TotalSeconds,
+                clip.DurationSeconds,
                 start.HasValue,
                 start.GetValueOrDefault(),
                 end.HasValue,
@@ -896,23 +889,8 @@ namespace TrackMixerv2
             if (targetSizeMB > 0 && ExportFormRules.GetSizeError(targetSizeMB, durationSeconds) is string sizeError)
                 throw new InvalidOperationException(sizeError);
 
-            string? filterComplex = ExportPipeline.BuildFilterComplex(mediaInfo.AudioStreams.Count(), normalizedLevels);
-            var conversion = FFmpeg.Conversions.New()
-                .AddParameter($"-i \"{inputPath}\"");
-            if (filterComplex != null)
-            {
-                conversion
-                    .AddParameter($"-filter_complex \"{filterComplex}\"")
-                    .AddParameter($"-map {ExportPipeline.MixedAudioLabel}");
-            }
-            conversion
-                .AddParameter("-map 0:v")
-                .AddParameter(ExportPipeline.BuildEncoderArguments(targetSizeMB, durationSeconds, hasAudio: filterComplex != null));
-
-            if (start.HasValue)
-                conversion.AddParameter($"-ss {start}");
-            if (end.HasValue)
-                conversion.AddParameter($"-to {end}");
+            string? filterComplex = ExportPipeline.BuildFilterComplex(clip.AudioStreamCount, normalizedLevels);
+            string[] encoderArguments = ExportPipeline.BuildEncoderArguments(targetSizeMB, durationSeconds, hasAudio: filterComplex != null);
 
             bool clipboardOnly = outputPath == null;
             if (outputPath == null)
@@ -927,26 +905,25 @@ namespace TrackMixerv2
                 inputPath,
                 outputPath,
                 clipboardOnly,
-                (job, cancellation) => RunExportAsync(job, conversion, durationSeconds, cancellation)));
+                (job, cancellation) => RunExportAsync(
+                    job,
+                    partialPath => ExportPipeline.BuildArguments(inputPath, partialPath, filterComplex, encoderArguments, start, end),
+                    durationSeconds,
+                    cancellation)));
         }
 
-        private async Task RunExportAsync(ExportJob job, IConversion conversion, double durationSeconds, CancellationToken cancellation)
+        private async Task RunExportAsync(ExportJob job, Func<string, string[]> buildArguments, double durationSeconds, CancellationToken cancellation)
         {
             string partialPath = ExportPipeline.GetPartialPath(job.OutputPath);
             RecordTemporaryFile(partialPath);
-            conversion.SetOutput(partialPath);
-            conversion.SetOverwriteOutput(true);
-            // Playback goes on during an export and must not stutter.
-            conversion.SetPriority(ProcessPriorityClass.BelowNormal);
-            conversion.OnDataReceived += (_, e) =>
-            {
-                if (ExportPipeline.ParseProgressPercent(e.Data, durationSeconds) is double percent)
-                    dispatcherQueue.TryEnqueue(() => job.ReportProgress(percent));
-            };
 
             try
             {
-                await conversion.Start(cancellation);
+                await Ffmpeg.RunAsync(buildArguments(partialPath), line =>
+                {
+                    if (ExportPipeline.ParseProgressPercent(line, durationSeconds) is double percent)
+                        dispatcherQueue.TryEnqueue(() => job.ReportProgress(percent));
+                }, cancellation);
                 File.Move(partialPath, job.OutputPath, overwrite: true);
             }
             catch

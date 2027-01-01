@@ -71,7 +71,6 @@
     <PackageReference Include="Microsoft.WindowsAppSDK.Widgets" Version="2.0.5" ExcludeAssets="all" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.1839" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageReference Include="Xabe.FFmpeg" Version="6.0.2" />
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
   <!-- 
