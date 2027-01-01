@@ -447,9 +447,9 @@
                                           VerticalAlignment="Center"
                                           UseLayoutRounding="True">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="64" />
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="64" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock x:Name="TransportTimeElapsed"
                                                    AutomationProperties.AutomationId="TimeElapsed"
